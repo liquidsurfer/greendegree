@@ -12,6 +12,9 @@ dist/
 .env.*
 !.env.example
 
+# Wrangler local D1 state
+.wrangler/
+
 # macOS
 .DS_Store
 

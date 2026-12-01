@@ -19,6 +19,7 @@ const donateSchema = {
 ---
 
 <Layout title="donate — green°" description="Support green°. Every donation funds stationery for children at three primary schools in the Western Cape, South Africa. Secure card payments via Yoco.">
+  <meta slot="head" name="referrer" content="strict-origin-when-cross-origin" />
   <script slot="head" type="application/ld+json" set:html={JSON.stringify(donateSchema)} />
 
 <style>
@@ -514,8 +515,8 @@ const donateSchema = {
 </div>
 
 <div class="dn-fail" id="dn-fail" role="alert" aria-hidden="true" tabindex="-1">
-  <p class="dn-fail__title">no luck</p>
-  <p class="dn-fail__sub">That payment didn&rsquo;t go through, and nothing was taken from your account. Card payments are giving us trouble at the moment &mdash; SnapScan is working perfectly if you&rsquo;d like to try that instead.</p>
+  <p class="dn-fail__title" id="dn-fail-title">no luck</p>
+  <p class="dn-fail__sub" id="dn-fail-sub">That payment didn&rsquo;t go through, and nothing was taken from your account. Card payments are giving us trouble at the moment &mdash; SnapScan is working perfectly if you&rsquo;d like to try that instead.</p>
   <div class="dn-fail__actions">
     <button type="button" class="dn-fail__btn dn-fail__btn--primary" id="dn-fail-snap">donate via snapscan</button>
     <button type="button" class="dn-fail__btn" id="dn-fail-retry">try card again</button>
@@ -555,6 +556,19 @@ const donateSchema = {
   var fillLabel   = document.getElementById('dn-fill-label');
   var successEl   = document.getElementById('dn-success');
   var successSub  = document.getElementById('dn-success-sub');
+  var failEl      = document.getElementById('dn-fail');
+  var failTitle   = document.getElementById('dn-fail-title');
+  var failSub     = document.getElementById('dn-fail-sub');
+
+  var FAIL_DECLINED = 'That payment didn\u2019t go through, and nothing was taken from your account. Card payments are giving us trouble at the moment \u2014 SnapScan is working perfectly if you\u2019d like to try that instead.';
+
+  function showFail(sub) {
+    failTitle.textContent = 'no luck';
+    if (sub) failSub.textContent = sub;
+    failEl.setAttribute('aria-hidden', 'false');
+    failEl.classList.add('is-shown');
+    failEl.focus();
+  }
 
   var count = 5;
 
@@ -614,40 +628,71 @@ const donateSchema = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ amountInCents: amountInCents }),
     })
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        if (data.redirectUrl) {
+      .then(function (r) {
+        return r.json().then(function (data) {
+          return { ok: r.ok, status: r.status, data: data };
+        });
+      })
+      .then(function (res) {
+        var data = res.data || {};
+        if (res.ok && data.redirectUrl) {
           /* replace(), not href: pushing a history entry here leaves /donate
              sandwiched inside Yoco's own redirect chain, so pressing back
-             bounces between the two instead of leaving the site. */
+             bounces between the two instead of leaving the site.
+             Keep the referrer: Yoco matches it against the verified domain.
+             Do not switch this navigation to noreferrer. */
+          if (cleanAttempt(data.attemptId)) {
+            try { sessionStorage.setItem('gd_attempt', data.attemptId); } catch (e) {}
+          }
           window.location.replace(data.redirectUrl);
-        } else {
-          setLoading(false);
-          alert('Could not start checkout. Please try again.');
+          return;
         }
+        setLoading(false);
+        showFail(res.status === 503
+          ? 'Card payments are unavailable right now, and nothing was taken. SnapScan is working if you\u2019d like to give that way.'
+          : 'We couldn\u2019t open the card payment page, so nothing was taken. Please try again, or donate with SnapScan below.');
       })
       .catch(function () {
         setLoading(false);
-        alert('Something went wrong. Please try again.');
+        showFail('We couldn\u2019t open the card payment page, so nothing was taken. Please try again, or donate with SnapScan below.');
       });
   });
 
   update(count);
 
-  // Show success state if Yoco redirected back after payment
+  // Yoco sends the donor back here. The query string is only a hint —
+  // /api/confirm checks the checkout with Yoco and writes the outcome.
   var params = new URLSearchParams(window.location.search);
+
+  function cleanAttempt(value) {
+    if (!value) return '';
+    var cut = String(value).split('?')[0].split('&')[0];
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cut) ? cut : '';
+  }
+
+  function recordReturn(signal) {
+    var attempt = cleanAttempt(params.get('attempt'));
+    if (!attempt) {
+      try { attempt = cleanAttempt(sessionStorage.getItem('gd_attempt')); } catch (e) { attempt = ''; }
+    }
+    if (!attempt) return;
+    try { sessionStorage.removeItem('gd_attempt'); } catch (e) {}
+    fetch('/api/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ attemptId: attempt, signal: signal }),
+    }).catch(function () {});
+  }
+
   if (params.get('donated') === 'true') {
     fillEl.style.transition = 'none';
     fillEl.style.height = '100%';
     successSub.textContent = 'your donation is on its way. thank you.';
     successEl.setAttribute('aria-hidden', 'false');
     successEl.classList.add('is-shown');
+    recordReturn('success');
     history.replaceState(null, '', '/donate');
   }
-
-  // Yoco sends declined donors back to failureUrl. Without this they land on
-  // a pristine donate page with no idea the payment didn't take.
-  var failEl = document.getElementById('dn-fail');
 
   function hideFail() {
     failEl.classList.remove('is-shown');
@@ -655,9 +700,13 @@ const donateSchema = {
   }
 
   if (params.get('failed') === 'true') {
-    failEl.setAttribute('aria-hidden', 'false');
-    failEl.classList.add('is-shown');
-    failEl.focus();
+    showFail(FAIL_DECLINED);
+    recordReturn('failure');
+    history.replaceState(null, '', window.location.pathname);
+  }
+
+  if (params.get('cancelled') === 'true') {
+    recordReturn('cancel');
     history.replaceState(null, '', window.location.pathname);
   }
 

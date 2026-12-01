@@ -45,7 +45,13 @@ No JS framework. No UI component library. Styling is a custom CSS design system 
 
 ```
 greendegree/
-├── functions/api/charge.js   # Cloudflare Worker — Yoco payment processing
+├── functions/api/charge.js         # Create a Yoco checkout and record the attempt
+├── functions/api/confirm.js        # Donor returned; verify the checkout and update the row
+├── functions/api/yoco-webhook.js   # Signed Yoco webhook; authoritative payment outcome
+├── lib/yoco.js                     # Checkout API + webhook signature helpers
+├── lib/payment-ledger.js           # D1 payment_attempts ledger
+├── migrations/                     # D1 SQL for payment_attempts
+├── wrangler.toml                   # D1 binding name (DB); not the Pages source of truth
 ├── public/                   # Static assets (fonts, favicon, OG image, robots.txt)
 ├── src/
 │   ├── assets/images/        # Product and page images
@@ -82,12 +88,50 @@ bun run preview   # preview the build locally
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `YOCO_SECRET_KEY` | Yes (donate page) | Yoco payment API key |
-| `AIRTABLE_API_KEY` | No (falls back to mock data) | Airtable read token |
+| `YOCO_SECRET_KEY` | Yes (donate page) | Yoco **secret** key (`sk_live_…` in production). Not the public `pk_` key. |
+| `YOCO_WEBHOOK_SECRET` | To record payments when the donor never returns | `whsec_…` returned once when the webhook is registered |
+| `PAYMENTS_TENANT_ID` | No (defaults to `greendegree`) | Merchant id stored on every attempt, so later clients can share the table |
+| `AIRTABLE_API_KEY` | No (products fall back to mock data) | Airtable read token for the product catalogue |
 | `AIRTABLE_BASE_ID` | No | Airtable base ID |
-| `AIRTABLE_TABLE_NAME` | No (defaults to `Products`) | Airtable table name |
+| `AIRTABLE_TABLE_NAME` | No (defaults to `Products`) | Airtable products table |
 
-Set `YOCO_SECRET_KEY` in the Cloudflare Pages dashboard under Settings → Environment Variables — never commit it to the repo.
+Set these in the Cloudflare Pages dashboard under Settings → Environment Variables — never commit them. The Pages Functions read them at request time. `YOCO_SECRET_KEY` must be the live secret key on production; a test key creates checkouts that reject real cards. Payment attempts are stored in Cloudflare D1 through the `DB` binding. If that binding is missing, donations still check out and nothing is written.
+
+### Payment attempts
+
+1. From this repo, create the database: `npx wrangler d1 create greendegree`.
+2. Paste the printed database id into `database_id` in `wrangler.toml` (it currently says `REPLACE_AFTER_WRANGLER_D1_CREATE`).
+3. In Cloudflare Pages → the greendegree project → Settings → Functions → D1 database bindings, add a binding named `DB` that points at that database. Do this for **Production** and for **Preview**.
+4. Apply the table: `npx wrangler d1 migrations apply greendegree --remote`.
+5. In the same Pages project → Settings → Environment variables, for Production and Preview, set `YOCO_SECRET_KEY` to the live secret (`sk_live_…`, no quotes or spaces, not the public `pk_` key). Add `YOCO_WEBHOOK_SECRET` after the webhook step below. `PAYMENTS_TENANT_ID` is optional.
+
+`wrangler.toml` deliberately has no `pages_build_output_dir`. Adding that key would make the file replace the dashboard settings, including the Yoco secrets. Leave the secrets in the dashboard and bind D1 there as well.
+
+Each donate click that reaches Yoco is one row in `payment_attempts`. `tenant_id` is `greendegree` unless `PAYMENTS_TENANT_ID` is set. `status` is `created`, `succeeded`, `failed`, `cancelled`, or `abandoned`. Only the Pages Functions can read the table, through the `DB` binding.
+
+In the Cloudflare dashboard, open the D1 database → Console:
+
+```sql
+SELECT status, count(*) FROM payment_attempts
+WHERE tenant_id = 'greendegree' GROUP BY status;
+
+SELECT attempted_at, amount_cents, status, error_code, error_message, checkout_id
+FROM payment_attempts
+WHERE tenant_id = 'greendegree' AND status = 'failed'
+ORDER BY attempted_at DESC;
+```
+
+The same statements work from the repo:
+
+```bash
+npx wrangler d1 execute greendegree --remote --command "SELECT status, count(*) FROM payment_attempts WHERE tenant_id = 'greendegree' GROUP BY status"
+```
+
+Rows stuck on `created` were left before payment. They become `abandoned` when Yoco sends `checkout.expired`.
+
+In the Yoco app, confirm `greendegree.org` is listed under Checkout → Verified Domains. Live keys stay locked until a domain is verified, and a live checkout has to be referred from that domain.
+
+Register one webhook in the Yoco app (there is a limit of five) for `https://greendegree.org/api/yoco-webhook`, subscribed to `payment.succeeded`, `payment.failed`, and `checkout.expired`. Put the returned `whsec_…` value in `YOCO_WEBHOOK_SECRET`. The donor's return to `/donate` also updates the row, but the webhook is what records a payment when the browser never comes back. The thank-you screen is only the Yoco redirect, not the record.
 
 ---
 
@@ -95,7 +139,7 @@ Set `YOCO_SECRET_KEY` in the Cloudflare Pages dashboard under Settings → Envir
 
 Cloudflare Pages builds and deploys automatically when `main` is updated. Build command: `bun run build`. Output directory: `dist`.
 
-The Yoco payment endpoint runs as a Cloudflare Worker (`functions/api/charge.js`) and is deployed alongside the static site automatically.
+The Yoco payment routes (`functions/api/charge.js`, `functions/api/confirm.js`, `functions/api/yoco-webhook.js`) run as Cloudflare Pages Functions and deploy with the site. Product photos for the future shop will go in Cloudflare R2. No bucket or upload code is in this change.
 
 ---
 
