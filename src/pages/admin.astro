@@ -201,10 +201,11 @@ import '../styles/global.css';
             ${product.images[0] ? `<img src="${esc(product.images[0].url)}" alt="" />` : ''}
             <h3>${esc(product.title)}</h3>
             <p>${esc(rands(product.priceCents))} · ${esc(product.status)}</p>
+            ${product.held ? `<p class="ad-error">Held for checkout until ${esc(when(product.reservedUntil))}. Hide, publish, and mark sold wait until the hold ends.</p>` : ''}
             <div class="ad-row">
               <button type="button" data-edit="${product.id}">edit</button>
-              <button type="button" data-hide="${product.id}">${product.status === 'hidden' ? 'publish' : 'hide'}</button>
-              <button type="button" data-sold="${product.id}">mark sold</button>
+              <button type="button" data-hide="${product.id}" ${product.held ? 'disabled' : ''}>${product.status === 'hidden' ? 'publish' : 'hide'}</button>
+              <button type="button" data-sold="${product.id}" ${product.held ? 'disabled' : ''}>mark sold</button>
             </div>
             <form class="ad-stack" data-form="${product.id}" hidden>
               <input class="ad-input" name="title" value="${esc(product.title)}" />
@@ -285,7 +286,7 @@ import '../styles/global.css';
         }).join('');
         panels.innerHTML = `<h2 class="ad-h">This Friday</h2><p class="ad-friday">${esc(body.friday)}. Orders go out on Fridays.</p>${html || '<p class="ad-muted">Nothing to take out.</p>'}`;
         if (role === 'owner') {
-          panels.querySelector('.ad-friday').insertAdjacentHTML('afterend', '<p class="ad-muted">Mark dispatched when a piece leaves. Beenwell marks bike drops as delivered.</p><div id="ad-dispatch-extra"></div>');
+          panels.querySelector('.ad-friday').insertAdjacentHTML('afterend', '<p class="ad-muted">Mark dispatched when a piece leaves. The maker marks bike drops as delivered.</p><div id="ad-dispatch-extra"></div>');
         }
         panels.querySelectorAll('[data-do]').forEach((button) => button.addEventListener('click', () => act(button)));
       }
@@ -310,10 +311,13 @@ import '../styles/global.css';
 
       async function renderOrders() {
         const body = await api('/api/admin/orders');
-        panels.innerHTML = `<h2 class="ad-h">Orders</h2>${body.orders.map((order) => `
+        panels.innerHTML = `<h2 class="ad-h">Orders</h2>
+          <p class="ad-muted">Cancelling does not refund the card. If the customer has paid, refund the payment in Yoco.</p>
+          ${body.orders.map((order) => `
           <article class="ad-card">
             <p class="ad-kicker">${esc(order.orderNumber)} · ${esc(order.status)}</p>
             <h3>${esc(order.itemTitle)}</h3>
+            ${order.status === 'refund_due' ? '<p class="ad-error">Paid after the piece was released. Refund this payment in Yoco.</p>' : ''}
             <p>${esc(rands(order.totalCents))} · ${esc(order.deliveryLabel)}</p>
             <p>${esc(order.customerName)}<br />${esc(order.customerEmail)}<br /><a href="tel:${esc(order.customerPhone)}">${esc(order.customerPhone)}</a></p>
             <p>${esc([order.addressLine, order.suburb, order.city, order.postalCode].filter(Boolean).join(', '))}</p>

@@ -8,16 +8,21 @@ import {
   presentCustomOrder,
 } from '../lib/permissions.js';
 import {
+  canClaimPiece,
   claimPaid,
   claimRelease,
+  isActivelyHeld,
   isPubliclyListed,
   isPurchasable,
   isSoldVisible,
+  shouldPurgeCustomerDetails,
   transitionPlan,
   validateCheckout,
 } from '../lib/shop.js';
 import { hashPassword, issueSession, matchEnvPassword, readSession, verifyPassword } from '../lib/admin-auth.js';
-import { syncShopFromWebhook } from '../lib/shop-store.js';
+import { applyWebhook } from '../lib/payment-ledger.js';
+import { syncShopFromWebhook, updateProduct } from '../lib/shop-store.js';
+import { isRateLimited, nextRateAttempt } from '../lib/rate-limit.js';
 import { onRequestPost as checkout } from '../functions/api/shop/checkout.js';
 import { onRequestGet as dispatchGet } from '../functions/api/admin/dispatch.js';
 import { onRequestPost as dispatchPost } from '../functions/api/admin/dispatch/[id].js';
@@ -29,7 +34,11 @@ const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse('2026-12-01T10:00:00.000Z');
 const PRODUCT_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ORDER_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const OTHER_ORDER = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const ATTEMPT = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const SECRET = 'session-secret-16xx';
+const OWNER_PW = 'owner-secret-16ch';
+const MAKER_PW = 'maker-secret-16ch';
 
 describe('delivery fees', () => {
   it('charges collection, bike zones, and the courier default from the config', () => {
@@ -151,9 +160,114 @@ describe('payment idempotency', () => {
     assert.equal(claimRelease(order, 'cancelled').released, true);
   });
 
+  it('claims a free piece for a payment that arrives after the hold was cancelled', async () => {
+    const db = shopDb();
+    db.orders[0].status = 'cancelled';
+    const logs = [];
+    const original = console.error;
+    console.error = (...args) => logs.push(args.join(' '));
+    try {
+      const result = await syncShopFromWebhook(shopEnv(db), {
+        kind: 'update', status: 'succeeded', attemptId: ATTEMPT, checkoutId: 'ch_shop',
+      });
+      assert.equal(result.status, 'paid');
+      assert.equal(db.orders[0].status, 'paid');
+      assert.equal(db.product.status, 'sold');
+      assert.equal(db.product.reserved_order_id, ORDER_ID);
+      assert.equal(logs.some((line) => line.includes('shop_paid_after_release')), false);
+    } finally {
+      console.error = original;
+    }
+  });
+
+  it('flags a refund when a late payment finds the piece held for someone else', async () => {
+    const db = shopDb();
+    db.orders[0].status = 'cancelled';
+    db.product.status = 'reserved';
+    db.product.reserved_until = '2099-01-01T00:00:00.000Z';
+    db.product.reserved_order_id = OTHER_ORDER;
+    const logs = [];
+    const original = console.error;
+    console.error = (...args) => logs.push(args.join(' '));
+    try {
+      const result = await syncShopFromWebhook(shopEnv(db), {
+        kind: 'update', status: 'succeeded', attemptId: ATTEMPT, checkoutId: 'ch_shop',
+      });
+      assert.equal(result.status, 'refund_due');
+      assert.equal(db.orders[0].status, 'refund_due');
+      assert.equal(db.product.status, 'reserved');
+      assert.equal(db.product.reserved_order_id, OTHER_ORDER);
+      assert.equal(db.productUpdates, 0);
+      const line = logs.find((entry) => entry.includes('shop_paid_after_release'));
+      assert.equal(line.includes('GD-TEST'), true);
+      assert.equal(line.includes('ada@'), false);
+    } finally {
+      console.error = original;
+    }
+  });
+
+  it('does not sell a pending order over an active hold, and does take an expired one', async () => {
+    const held = shopDb();
+    held.product.status = 'reserved';
+    held.product.reserved_until = '2099-01-01T00:00:00.000Z';
+    held.product.reserved_order_id = OTHER_ORDER;
+    const blocked = await syncShopFromWebhook(shopEnv(held), {
+      kind: 'update', status: 'succeeded', attemptId: ATTEMPT, checkoutId: 'ch_shop',
+    });
+    assert.equal(blocked.status, 'refund_due');
+    assert.equal(held.product.status, 'reserved');
+
+    const lapsed = shopDb();
+    lapsed.orders[0].status = 'cancelled';
+    lapsed.product.status = 'reserved';
+    lapsed.product.reserved_until = '2000-01-01T00:00:00.000Z';
+    lapsed.product.reserved_order_id = OTHER_ORDER;
+    const claimed = await syncShopFromWebhook(shopEnv(lapsed), {
+      kind: 'update', status: 'succeeded', attemptId: ATTEMPT, checkoutId: 'ch_shop',
+    });
+    assert.equal(claimed.status, 'paid');
+    assert.equal(lapsed.product.status, 'sold');
+    assert.equal(lapsed.product.reserved_order_id, ORDER_ID);
+  });
+
+  it('releases the hold when the payment fails', async () => {
+    const db = shopDb();
+    db.payments[0].status = 'failed';
+    db.product.status = 'reserved';
+    db.product.reserved_until = '2099-01-01T00:00:00.000Z';
+    db.product.reserved_order_id = ORDER_ID;
+    const result = await syncShopFromWebhook(shopEnv(db), {
+      kind: 'update', status: 'failed', attemptId: ATTEMPT, checkoutId: 'ch_shop',
+    });
+    assert.equal(result.ignored, true);
+    assert.equal(db.orders[0].status, 'cancelled');
+    assert.equal(db.product.status, 'available');
+    assert.equal(db.product.reserved_order_id, null);
+  });
+
+  it('asks Yoco to retry when the database binding is missing', async () => {
+    const shop = await syncShopFromWebhook({}, { kind: 'update', status: 'succeeded', attemptId: ATTEMPT });
+    assert.equal(shop.retry, true);
+    const payment = await applyWebhook({}, { id: 'evt_1', type: 'payment.succeeded', payload: { metadata: { attemptId: ATTEMPT } } });
+    assert.equal(payment.retry, true);
+  });
+
+  it('decides who may take the piece, and when a hold blocks an edit', () => {
+    const free = { status: 'available' };
+    const mine = { status: 'reserved', reserved_until: '2099-01-01T00:00:00.000Z', reserved_order_id: ORDER_ID };
+    const theirs = { status: 'reserved', reserved_until: '2099-01-01T00:00:00.000Z', reserved_order_id: OTHER_ORDER };
+    const expired = { status: 'reserved', reserved_until: '2000-01-01T00:00:00.000Z', reserved_order_id: OTHER_ORDER };
+    assert.equal(canClaimPiece(free, ORDER_ID, '2026-12-01T10:00:00.000Z'), true);
+    assert.equal(canClaimPiece(mine, ORDER_ID, '2026-12-01T10:00:00.000Z'), true);
+    assert.equal(canClaimPiece(theirs, ORDER_ID, '2026-12-01T10:00:00.000Z'), false);
+    assert.equal(canClaimPiece(expired, ORDER_ID, '2026-12-01T10:00:00.000Z'), true);
+    assert.equal(isActivelyHeld(theirs, NOW), true);
+    assert.equal(isActivelyHeld(expired, NOW), false);
+  });
+
   it('applies one webhook success to the order and treats the second as a duplicate', async () => {
     const db = shopDb();
-    const env = { DB: db, ADMIN_PASSWORD: 'owner-secret-9' };
+    const env = shopEnv(db);
     const summary = { kind: 'update', status: 'succeeded', attemptId: ATTEMPT, checkoutId: 'ch_shop' };
     const logs = [];
     const original = console.error;
@@ -246,24 +360,26 @@ describe('maker and owner permissions', () => {
 
 describe('admin and checkout endpoints', () => {
   it('signs the maker in from MAKER_PASSWORD and refuses a shared password', async () => {
-    const env = { ADMIN_PASSWORD: 'owner-secret-9', MAKER_PASSWORD: 'maker-secret-9', DB: shopDb() };
-    const maker = await login(post('/api/admin/login', { password: 'maker-secret-9' }, env));
+    const env = shopEnv(shopDb(), { ADMIN_PASSWORD: OWNER_PW, MAKER_PASSWORD: MAKER_PW });
+    const maker = await login(post('/api/admin/login', { password: MAKER_PW }, env));
     assert.equal(maker.status, 200);
     assert.equal((await maker.json()).role, 'maker');
-    const ambiguous = await login(post('/api/admin/login', { password: 'same-secret' }, {
-      ADMIN_PASSWORD: 'same-secret',
-      MAKER_PASSWORD: 'same-secret',
-      DB: shopDb(),
+    const ambiguous = await login(post('/api/admin/login', { password: 'same-secret-16ch' }, {
+      ...shopEnv(shopDb()),
+      ADMIN_PASSWORD: 'same-secret-16ch',
+      MAKER_PASSWORD: 'same-secret-16ch',
     }));
     assert.equal(ambiguous.status, 503);
+    const unsigned = await login(post('/api/admin/login', { password: OWNER_PW }, { ADMIN_PASSWORD: OWNER_PW, DB: shopDb() }));
+    assert.equal(unsigned.status, 503);
 
-    const named = await hashPassword('stitch-pass', { iterations: 1000 });
+    const named = await hashPassword('stitch-pass-16ch', { iterations: 1000 });
     const db = shopDb();
     db.users.push({
-      id: 'user-1', tenant_id: 'greendegree', name: 'Beenwell', role: 'maker',
+      id: 'user-1', tenant_id: 'greendegree', name: 'Maker', role: 'maker',
       password_hash: named.hash, password_salt: named.salt, password_iters: named.iterations,
     });
-    const byName = await login(post('/api/admin/login', { name: 'Beenwell', password: 'stitch-pass' }, { ...env, DB: db }));
+    const byName = await login(post('/api/admin/login', { name: 'Maker', password: 'stitch-pass-16ch' }, { ...env, DB: db }));
     assert.equal((await byName.json()).role, 'maker');
     assert.equal(await verifyPassword('nope', named), false);
   });
@@ -271,8 +387,8 @@ describe('admin and checkout endpoints', () => {
   it('hides prices, payments, and product editing from a maker session', async () => {
     const db = shopDb();
     db.orders[0].status = 'paid';
-    const env = { ADMIN_PASSWORD: 'owner-secret-9', DB: db };
-    const token = await issueSession(env, { role: 'maker', name: 'Beenwell', uid: 'env:maker' });
+    const env = shopEnv(db, { ADMIN_PASSWORD: OWNER_PW });
+    const token = await issueSession(env, { role: 'maker', name: 'Maker', uid: 'env:maker' });
     const maker = authed(env, token);
     const dispatch = await dispatchGet(maker('/api/admin/dispatch'));
     const body = await dispatch.json();
@@ -325,6 +441,7 @@ describe('admin and checkout endpoints', () => {
     assert.equal(response.status, 200);
     assert.equal(sent.amount, 115_000);
     assert.equal(sent.currency, 'ZAR');
+    assert.equal(sent.expiresAt, undefined);
     assert.equal(sent.feeCents, undefined);
     assert.equal(sent.totalCents, undefined);
     assert.equal(db.product.status, 'reserved');
@@ -334,9 +451,55 @@ describe('admin and checkout endpoints', () => {
     delete globalThis.fetch;
   });
 
+  it('locks login after repeated failures and drops a cookie when the session version changes', async () => {
+    const env = shopEnv(shopDb(), { ADMIN_PASSWORD: OWNER_PW, MAKER_PASSWORD: MAKER_PW });
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const failed = await login(post('/api/admin/login', { password: 'wrong-password-1' }, env));
+      assert.equal(failed.status, 401);
+    }
+    const locked = await login(post('/api/admin/login', { password: MAKER_PW }, env));
+    assert.equal(locked.status, 429);
+
+    const open = nextRateAttempt(null, NOW, { limit: 8, windowMs: 15 * 60 * 1000 });
+    assert.equal(open.limited, false);
+    assert.equal(open.count, 1);
+    const full = { count: 8, window_start: new Date(NOW).toISOString(), locked_until: null };
+    assert.equal(isRateLimited(full, NOW + 1000, { limit: 8, windowMs: 15 * 60 * 1000 }), true);
+
+    const token = await issueSession(env, { role: 'maker', name: 'Maker', uid: 'env:maker' });
+    const request = new Request('https://greendegree.org/admin', { headers: { cookie: `gd_admin=${token}` } });
+    assert.equal((await readSession(request, env)).role, 'maker');
+    assert.equal(await readSession(request, { ...env, SESSION_VERSION: '2' }), null);
+  });
+
+  it('refuses hide, publish, and mark sold while a hold is active', async () => {
+    const db = shopDb();
+    db.product.status = 'reserved';
+    db.product.reserved_until = new Date(NOW + 60_000).toISOString();
+    db.product.reserved_order_id = ORDER_ID;
+    const fields = { action: 'sold', title: 'Kite bag', description: '', priceCents: 100_000 };
+    const blocked = await updateProduct({ db, tenantId: 'greendegree' }, PRODUCT_ID, fields, NOW);
+    assert.equal(blocked.status, 409);
+    assert.equal(db.product.status, 'reserved');
+    const later = await updateProduct({ db, tenantId: 'greendegree' }, PRODUCT_ID, { ...fields, action: 'hide' }, NOW + 120_000);
+    assert.equal(later.ok, true);
+    assert.equal(later.status, 'hidden');
+  });
+
+  it('purges customer details on cancelled orders after 30 days and keeps paid ones', () => {
+    const old = new Date(NOW - 31 * DAY).toISOString();
+    const recent = new Date(NOW - 10 * DAY).toISOString();
+    assert.equal(shouldPurgeCustomerDetails({ status: 'cancelled', created_at: old }, NOW), true);
+    assert.equal(shouldPurgeCustomerDetails({ status: 'pending', created_at: old }, NOW), true);
+    assert.equal(shouldPurgeCustomerDetails({ status: 'cancelled', created_at: recent }, NOW), false);
+    assert.equal(shouldPurgeCustomerDetails({ status: 'paid', created_at: old }, NOW), false);
+    assert.equal(shouldPurgeCustomerDetails({ status: 'refund_due', created_at: old }, NOW), false);
+    assert.equal(shouldPurgeCustomerDetails({ status: 'cancelled', created_at: old, pii_purged_at: old }, NOW), false);
+  });
+
   it('rejects a tampered session cookie', async () => {
-    const env = { ADMIN_PASSWORD: 'owner-secret-9' };
-    const token = await issueSession(env, { role: 'maker', name: 'Beenwell', uid: 'env:maker' });
+    const env = shopEnv(shopDb(), { ADMIN_PASSWORD: OWNER_PW });
+    const token = await issueSession(env, { role: 'maker', name: 'Maker', uid: 'env:maker' });
     const [body, sig] = token.split('.');
     const payload = JSON.parse(Buffer.from(body.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString());
     payload.role = 'owner';
@@ -407,6 +570,7 @@ function shopDb() {
       metadata: '{"source":"shop"}',
     }],
     users: [],
+    rates: [],
     productUpdates: 0,
   };
   db.prepare = (sql) => {
@@ -431,7 +595,11 @@ function shopDb() {
         if (/FROM payment_attempts/i.test(sql)) {
           return db.payments.find((row) => row.attempt_id === binds[1]) || null;
         }
+        if (/FROM rate_limits/i.test(sql)) {
+          return db.rates.find((row) => row.tenant_id === binds[0] && row.bucket === binds[1] && row.subject === binds[2]) || null;
+        }
         if (/slug = \?/i.test(sql)) return db.product.slug === binds[1] ? db.product : null;
+        if (/FROM products/i.test(sql) && /id = \?/i.test(sql)) return db.product.id === binds[1] ? db.product : null;
         if (/order_number = \?/i.test(sql)) return null;
         if (/COUNT\(\*\)/i.test(sql)) return { n: 0 };
         return null;
@@ -465,16 +633,70 @@ function shopDb() {
           db.payments.unshift(row);
           return { meta: { changes: 1 } };
         }
+        if (/INTO rate_limits/i.test(sql)) {
+          const row = {
+            tenant_id: binds[0], bucket: binds[1], subject: binds[2],
+            count: binds[3], window_start: binds[4], locked_until: binds[5],
+          };
+          const index = db.rates.findIndex((item) => item.tenant_id === row.tenant_id && item.bucket === row.bucket && item.subject === row.subject);
+          if (index >= 0) db.rates[index] = row;
+          else db.rates.push(row);
+          return { meta: { changes: 1 } };
+        }
+        if (/DELETE FROM rate_limits/i.test(sql)) {
+          db.rates = db.rates.filter((row) => !(row.tenant_id === binds[0] && row.bucket === binds[1] && row.subject === binds[2]));
+          return { meta: { changes: 1 } };
+        }
         if (/SET status = 'paid'/i.test(sql)) {
-          const order = db.orders.find((item) => item.id === binds[3] && item.status === 'pending');
-          if (!order) return { meta: { changes: 0 } };
+          const order = db.orders.find((item) => item.id === binds[3]);
+          if (!order || (order.status !== 'pending' && order.status !== 'cancelled')) return { meta: { changes: 0 } };
           order.status = 'paid';
+          order.paid_at = binds[0];
+          return { meta: { changes: 1 } };
+        }
+        if (/SET status = 'refund_due'/i.test(sql)) {
+          const order = db.orders.find((item) => item.id === binds[1]);
+          if (!order || (order.status !== 'pending' && order.status !== 'cancelled')) return { meta: { changes: 0 } };
+          order.status = 'refund_due';
           return { meta: { changes: 1 } };
         }
         if (/SET status = 'sold'/i.test(sql)) {
-          db.product.status = 'sold';
+          const claimOrderId = binds[1];
+          const productId = binds[4];
+          const until = binds[5];
+          const product = db.product;
+          const expiredHold = product.status === 'reserved' && product.reserved_until && product.reserved_until <= until;
+          const ok = product.id === productId && (
+            product.status === 'available' || expiredHold || product.reserved_order_id === claimOrderId
+          );
+          if (!ok) return { meta: { changes: 0 } };
+          product.status = 'sold';
+          product.sold_at = binds[0];
+          product.reserved_until = null;
+          product.reserved_order_id = claimOrderId;
           db.productUpdates += 1;
           return { meta: { changes: 1 } };
+        }
+        if (/SET status = 'cancelled'/i.test(sql)) {
+          if (/id != \?/i.test(sql)) {
+            for (const order of db.orders) {
+              if (order.product_id === binds[2] && order.status === 'pending' && order.id !== binds[3]) order.status = 'cancelled';
+            }
+            return { meta: { changes: 1 } };
+          }
+          const order = db.orders.find((item) => item.id === binds[1] && item.status === 'pending');
+          if (!order) return { meta: { changes: 0 } };
+          order.status = 'cancelled';
+          return { meta: { changes: 1 } };
+        }
+        if (/SET status = 'available'/i.test(sql)) {
+          if (db.product.id === binds[2] && db.product.status === 'reserved' && db.product.reserved_order_id === binds[3]) {
+            db.product.status = 'available';
+            db.product.reserved_until = null;
+            db.product.reserved_order_id = null;
+            return { meta: { changes: 1 } };
+          }
+          return { meta: { changes: 0 } };
         }
         if (/confirmation_sent_at/i.test(sql)) {
           const order = db.orders.find((item) => item.id === binds[2]);
@@ -487,6 +709,10 @@ function shopDb() {
     return statement;
   };
   return db;
+}
+
+function shopEnv(db, extra = {}) {
+  return { DB: db, SESSION_SECRET: SECRET, ADMIN_PASSWORD: OWNER_PW, ...extra };
 }
 
 function post(path, body, env) {

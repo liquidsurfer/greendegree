@@ -95,9 +95,10 @@ bun run preview   # preview the build locally
 | `YOCO_SECRET_KEY` | Yes (donate and shop) | Yoco **secret** key (`sk_live_…` in production). Not the public `pk_` key. |
 | `YOCO_WEBHOOK_SECRET` | Yes | `whsec_…` for `POST /api/yoco-webhook` |
 | `PAYMENTS_TENANT_ID` | No (defaults to `greendegree`) | Merchant id on payments, products, and orders |
-| `ADMIN_PASSWORD` | Yes, for the owner | Full shop admin. Also signs the session cookie unless `SESSION_SECRET` is set. At least 8 characters. |
-| `MAKER_PASSWORD` | Yes, for Beenwell | This Friday's bike deliveries and collections only. Must differ from `ADMIN_PASSWORD`. |
-| `SESSION_SECRET` | No | Signs admin cookies if you do not want to reuse `ADMIN_PASSWORD`. |
+| `ADMIN_PASSWORD` | Yes, for the owner | Full shop admin. At least 16 characters. |
+| `MAKER_PASSWORD` | Yes, for the maker | This Friday's bike deliveries and collections only. At least 16 characters. Must differ from `ADMIN_PASSWORD`. The display name defaults to Maker unless `MAKER_NAME` is set. |
+| `SESSION_SECRET` | Yes, for admin | Signs the admin cookie. At least 16 characters. Required. The owner password is not the signing key. |
+| `SESSION_VERSION` | No | Defaults to `1`. Bump it (for example to `2`) to sign every admin out. |
 | `SHOP_FROM_EMAIL` | No | From address once Email Sending is on. Defaults to `anne@greendegree.org`. |
 | `SHOP_OWNER_EMAIL` | No | Paid-order notification. Defaults to `anne@greendegree.org`. |
 
@@ -153,31 +154,36 @@ The Yoco payment routes and the shop routes run as Cloudflare Pages Functions an
 
 Do this for Production, and again for Preview if the preview shop should take payments.
 
-1. **Migration.** `0001` is already applied. Apply the shop tables:
+1. **Migration.** `0001` is already applied. Apply the shop tables, then the review follow-up (refund flag, 30-day customer-detail cleanup, login and checkout rate limits):
 
    ```bash
    npx wrangler d1 execute greendegree --remote --file=migrations/0002_shop.sql
+   npx wrangler d1 execute greendegree --remote --file=migrations/0003_shop_review.sql
    ```
+
+   If `0002` from an earlier preview of this branch was already applied, skip that file and run `0003` only. `0003` rebuilds `orders` so a payment that arrives after the hold can be marked `refund_due`.
 
 2. **Photos.** Create an R2 bucket named `greendegree-product-images`. In the Pages project → Settings → Bindings, add an R2 binding with variable name `PRODUCT_IMAGES`. The binding is also in `wrangler.toml`. Do not add `pages_build_output_dir` to that file.
 
-3. **Passwords.** Set `ADMIN_PASSWORD` (owner: products, prices, payments, dispatch) and `MAKER_PASSWORD` (maker: this Friday's bike deliveries and Kalk Bay collections, plus mark delivered or collected). At least 8 characters, and they must not match. On `/admin`, leave the name blank for these two.
+3. **Passwords.** Set `SESSION_SECRET` (at least 16 characters; this signs the cookie), `ADMIN_PASSWORD` (owner: products, prices, payments, dispatch) and `MAKER_PASSWORD` (maker: this Friday's bike deliveries and Kalk Bay collections, plus mark delivered or collected). Both passwords are at least 16 characters, and they must not match. On `/admin`, leave the name blank for these two. Login locks for 15 minutes after 8 failures. To sign everyone out, set `SESSION_VERSION` to a new value such as `2`.
 
-   Extra people can have a row in `admin_users`. The password is stored as a PBKDF2 hash:
+   Extra people can have a row in `admin_users`. The password is read from stdin so it is not stored in shell history, then stored as a PBKDF2 hash:
 
    ```bash
-   node scripts/hash-admin-password.mjs 'a long password' 'Beenwell' maker
+   printf '%s' 'a long password here' | node scripts/hash-admin-password.mjs 'Maker' maker
    ```
 
    Run the printed `INSERT` with `wrangler d1 execute`. Sign in with that name and password.
 
-4. **Cloudflare Access.** Preferred in front of the password. Create a self-hosted Access application for `greendegree.org/admin` and `greendegree.org/api/admin`, and allow Anne and Beenwell. The role check still runs on every admin API, so the maker password cannot open prices, payments, or product editing.
+4. **Cloudflare Access.** Required, in front of the password. Create a self-hosted Access application for `greendegree.org/admin` and `greendegree.org/api/admin` (the paths `/admin*` and `/api/admin/*`), and allow the owner and the maker. The role check still runs on every admin API, so the maker password cannot open prices, payments, or product editing.
 
 5. **Email.** Checkout does not wait on email. To send the customer confirmation, the owner notification, and the dispatched note, onboard `greendegree.org` on Cloudflare Email Sending and add a `send_email` binding named `EMAIL`. Set `SHOP_FROM_EMAIL` to an address on that domain. Until then the worker logs `email_not_configured` and the order still completes.
 
 6. **Fees.** Edit `lib/delivery.js` to change suburbs or prices (collection in Kalk Bay is free, bike zones are R100 / R150 / R200, courier defaults to R150). The fee is recalculated on the server. A price sent by the browser is ignored.
 
-7. **Yoco.** The shop uses the same webhook as donations (`https://greendegree.org/api/yoco-webhook`). A succeeded payment marks the piece sold once. A repeated webhook does not sell it again or send a second confirmation.
+7. **Yoco.** The shop uses the same webhook as donations (`https://greendegree.org/api/yoco-webhook`). A succeeded payment marks the piece sold once. A repeated webhook does not sell it again or send a second confirmation. Yoco's `expiresAt` cannot match the 15-minute hold: the API only accepts an expiry from 30 minutes to 70 days out, so checkout does not send one. If a card payment arrives after the hold and someone else has the piece, the order is marked `refund_due` and Anne is emailed when email is configured. A failed or cancelled payment releases the hold. Checkout allows 10 starts per address each 15 minutes.
+
+Pending and cancelled orders drop the customer's name, email, phone, address, and note after 30 days. That cleanup runs when an order is started, when the orders list is opened, and from `POST /api/admin/retention`. Paid orders are kept.
 
 `orders.kind = 'custom'` and the maker capabilities `custom.read` and `custom.update_status` are reserved for a later custom-bag request (fabrics, style, notes, photos, production status). That flow is not built. Quotes and payments stay off the maker role.
 

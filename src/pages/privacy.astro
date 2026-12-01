@@ -24,12 +24,15 @@ import { brand } from '../config/brand.ts';
           <h2>What we collect and why</h2>
           <p><strong>Contact form:</strong> When you send us a message via the contact form, we receive your name, email address, and whatever you wrote. We use this solely to reply to your enquiry.</p>
           <p><strong>Donation payments:</strong> Payments are processed by <a href="https://www.yoco.com" target="_blank" rel="noopener">Yoco</a>. green° never receives or stores your card number, CVV, or any payment credentials — that all stays with Yoco.</p>
-          <p>We don't collect any other personal information. There are no accounts to create, no newsletter sign-up (at this stage), and no tracking pixels.</p>
+          <!-- Writer brief: shop orders collect a name, email, phone, delivery address, and a note. Do not say that no other personal information is collected. Card numbers still stay with Yoco. There is no customer account and no tracking pixel. -->
+          <p>[TO WRITE]</p>
         </section>
 
         <section class="legal-section">
           <h2>How your information is stored</h2>
-          <p>Contact form submissions are delivered to <a href={brand.email.contactHref}>{brand.email.contactLabel}</a> via <a href="https://formsubmit.co" target="_blank" rel="noopener">formsubmit.co</a>, a third-party form delivery service. We don't run a database — your message arrives in our inbox and that's where it lives.</p>
+          <p>Contact form submissions are delivered to <a href={brand.email.contactHref}>{brand.email.contactLabel}</a> via <a href="https://formsubmit.co" target="_blank" rel="noopener">formsubmit.co</a>, a third-party form delivery service. Your message arrives in our inbox.</p>
+          <!-- Writer brief: shop orders and payment attempts are stored in Cloudflare D1. Piece photos are stored in Cloudflare R2. This section used to say we don't run a database. -->
+          <p>[TO WRITE]</p>
           <p>We keep enquiry emails only as long as is reasonably necessary to handle your request.</p>
         </section>
 
@@ -45,7 +48,9 @@ import { brand } from '../config/brand.ts';
 
         <section class="legal-section">
           <h2>Cookies</h2>
-          <p>This site doesn't set any cookies of its own. Your browser may set technical cookies as part of normal operation (for example, to handle secure connections), but we don't use cookies for tracking, advertising, or analytics.</p>
+          <p>Your browser may set technical cookies as part of normal operation (for example, to handle secure connections), but we don't use cookies for tracking, advertising, or analytics.</p>
+          <!-- Writer brief: the shop does not set a cookie for customers. Signing in at /admin sets an httpOnly cookie named gd_admin for the owner and the maker. It is not a tracking cookie. -->
+          <p>[TO WRITE]</p>
         </section>
 
         <section class="legal-section">
@@ -58,6 +63,46 @@ import { brand } from '../config/brand.ts';
             <li>Object to how we process your information</li>
           </ul>
           <p>To exercise any of these rights, email us at <a href={brand.email.contactHref}>{brand.email.contactLabel}</a> and we'll respond promptly.</p>
+        </section>
+
+        <section class="legal-section">
+          <h2>Shop orders</h2>
+          <!--
+            Writer brief, not page copy:
+            - Stored: name, email, phone, address, suburb, city, postal code, delivery note, piece title, price, delivery fee, order status.
+            - Not stored: card number, CVV. Yoco processes the card.
+            - Who sees a catalogue order: the owner sees the full order, including price and payment status. The maker sees name, phone, address, suburb, piece title, and delivery note for this Friday's bike deliveries and Kalk Bay collections. The maker does not see prices, totals, or payments.
+            - Photos on a piece are public while the piece is listed. Customer details are not on the public page.
+          -->
+          <p>[TO WRITE]</p>
+        </section>
+
+        <section class="legal-section">
+          <h2>How long shop details are kept</h2>
+          <!--
+            Writer brief:
+            - Pending and cancelled orders: name, email, phone, address, and note are deleted after 30 days. The order number can remain.
+            - Paid, dispatched, delivered, and collected orders are kept so the piece can be delivered and the payment reconciled.
+            - An order flagged refund_due keeps contact details until the payment is refunded in Yoco.
+            - Say how long paid-order details are kept after delivery. That period is not decided here.
+          -->
+          <p>[TO WRITE]</p>
+        </section>
+
+        <section class="legal-section">
+          <h2>Deletion</h2>
+          <!--
+            Writer brief: a customer can email anne@greendegree.org and ask what the shop holds, ask for a correction, or ask for deletion. Deletion of a paid order may wait until the piece has been delivered and the payment record is no longer needed. Do not invent a response time.
+          -->
+          <p>[TO WRITE]</p>
+        </section>
+
+        <section class="legal-section">
+          <h2>Returns and cancellation</h2>
+          <!--
+            Writer brief: each piece is one of a kind. Say whether a customer can cancel before dispatch, whether a delivered piece can be returned, and that a donation refund rule does not apply to a shop order. Cancelling in the admin does not itself refund the card — the refund happens in Yoco. Do not invent a returns window.
+          -->
+          <p>[TO WRITE]</p>
         </section>
 
         <section class="legal-section">

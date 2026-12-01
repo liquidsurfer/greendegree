@@ -36,7 +36,7 @@ import Layout from '../../layouts/Layout.astro';
         text.textContent = 'The piece is available again. Orders go out on Fridays.';
       } else if (signal === 'failure') {
         title.textContent = 'The card payment did not go through.';
-        text.textContent = 'The piece stays held for a few minutes if you want to try again from the shop. If money left your account, email anne@greendegree.org.';
+        text.textContent = 'The piece is available again. If money left your account, email anne@greendegree.org.';
       } else if (body.paymentStatus === 'succeeded' || body.orderStatus === 'paid') {
         title.textContent = body.orderNumber ? `Paid. ${body.orderNumber}.` : 'Paid.';
         text.textContent = 'A confirmation will arrive by email. Orders go out on Fridays.';

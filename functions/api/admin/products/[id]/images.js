@@ -1,6 +1,6 @@
 import { json } from '../../../../../lib/yoco.js';
 import { requireCap } from '../../../../../lib/admin-gate.js';
-import { addImage } from '../../../../../lib/shop-store.js';
+import { addImage, findProduct } from '../../../../../lib/shop-store.js';
 import { isUuid, isWebp } from '../../../../../lib/shop.js';
 
 export async function onRequestPost(context) {
@@ -22,6 +22,8 @@ export async function onRequestPost(context) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!isWebp(bytes)) return json({ error: 'Photo must be a WebP under 220KB. The page shrinks it before upload.' }, 400);
 
+  const product = await findProduct(gate.config, productId);
+  if (!product) return json({ error: 'Piece not found' }, 404);
   const bucket = context.env?.PRODUCT_IMAGES;
   if (!bucket || typeof bucket.put !== 'function') return json({ error: 'Photo storage is not configured' }, 503);
   const imageId = crypto.randomUUID();

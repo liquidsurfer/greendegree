@@ -23,6 +23,7 @@ export async function onRequestGet(context) {
   return new Response(object.body, {
     headers: {
       'Content-Type': 'image/webp',
+      'X-Content-Type-Options': 'nosniff',
       'Cache-Control': listed ? 'public, max-age=86400' : 'private, no-store',
     },
   });

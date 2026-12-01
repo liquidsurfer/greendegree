@@ -65,7 +65,7 @@ CREATE TABLE orders (
   item_price_cents INTEGER NOT NULL DEFAULT 0 CHECK (item_price_cents >= 0),
   total_cents INTEGER NOT NULL DEFAULT 0 CHECK (total_cents >= 0),
   notes TEXT NOT NULL DEFAULT '',
-  status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'dispatched', 'delivered', 'collected', 'cancelled')),
+  status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'dispatched', 'delivered', 'collected', 'cancelled', 'refund_due')),
   attempt_id TEXT,
   yoco_checkout_id TEXT,
   yoco_payment_id TEXT,
@@ -75,6 +75,7 @@ CREATE TABLE orders (
   delivered_at TEXT,
   confirmation_sent_at TEXT,
   dispatched_email_at TEXT,
+  pii_purged_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   UNIQUE (tenant_id, order_number),
@@ -100,4 +101,15 @@ CREATE TABLE admin_users (
   password_iters INTEGER NOT NULL,
   created_at TEXT NOT NULL,
   UNIQUE (tenant_id, name)
+);
+
+-- Login and checkout counters. subject is a hash, not an IP address.
+CREATE TABLE IF NOT EXISTS rate_limits (
+  tenant_id TEXT NOT NULL,
+  bucket TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  count INTEGER NOT NULL,
+  window_start TEXT NOT NULL,
+  locked_until TEXT,
+  PRIMARY KEY (tenant_id, bucket, subject)
 );
