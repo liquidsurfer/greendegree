@@ -858,7 +858,11 @@ const heroPreload = await getImage({ src: imgHero, format: 'webp', width: 1920 }
    ============================================================ */
 .hp-see {
   background: var(--color-lime);
-  padding-block: 128px 120px;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  padding-block: 64px;
 }
 .hp-see__inner {
   display: grid;
@@ -898,7 +902,7 @@ const heroPreload = await getImage({ src: imgHero, format: 'webp', width: 1920 }
   color: var(--color-ink);
 }
 @media (max-width: 720px) {
-  .hp-see { padding-block: 88px 80px; }
+  .hp-see { padding-block: 48px; }
 }
 
 /* ============================================================
@@ -1010,20 +1014,23 @@ const heroPreload = await getImage({ src: imgHero, format: 'webp', width: 1920 }
   }
   .hp-hero-outer .hp-hero__scroll-cue { opacity: 0.7; }
 
+  /* The lime runway stays. svh does not change when the address bar
+     shows or hides, and the outer is ink so a gap under the pane is
+     not the page cream. */
   .hp-unit-outer {
-    height: auto;
-    background: transparent;
+    height: 260vh;
+    height: 260svh;
+    background: var(--color-ink);
   }
   .hp-unit-outer .hp-unit-lime {
-    position: relative;
-    top: auto;
-    height: auto;
-    padding-block: 64px;
-    overflow: visible;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
+    padding: 0;
+    overflow: hidden;
   }
-  .hp-unit-fill,
-  .hp-lime__cue { display: none; }
-  .hp-unit-outer .hp-unit-lime__inner { padding-top: 0; }
+  .hp-unit-outer .hp-unit-lime__inner { padding-top: 56px; }
 
   .hp-transition {
     height: 100vh;
@@ -1034,13 +1041,13 @@ const heroPreload = await getImage({ src: imgHero, format: 'webp', width: 1920 }
 
 <script is:inline>
 /* ============================================================
-   DESKTOP SCROLL JOURNEY
+   SCROLL JOURNEY
 
-   Sticky hero, zoom, lime fill and the product parallax run only
-   when the viewport is a desktop: wider than 820px and not a
-   coarse touch screen without hover. Phones never attach the
-   scroll listeners. Crossing the breakpoint detaches or attaches
-   them and clears the inline styles the journey writes.
+   The sticky hero, photo zoom and product parallax run only on a
+   desktop. Phones keep a static hero. The lime fill runs on both:
+   progress comes from the runway's own box, never window.innerHeight,
+   and writes are coalesced onto one animation frame. Crossing the
+   breakpoint detaches the listeners and clears inline styles.
    The media query matches the simple-hero CSS above.
    ============================================================ */
 (function () {
@@ -1271,8 +1278,77 @@ const heroPreload = await getImage({ src: imgHero, format: 'webp', width: 1920 }
     schedule();
   }
 
+  /* Mobile lime fill only. The scroll listener is attached while the
+     runway is near the viewport, and it reads that element's rect.
+     svh sizing means an address-bar resize does not change the progress. */
+  function startMobile() {
+    if (running || !unitOuter || !unitPane || !fill || reduced()) return;
+    running = true;
+    var gen = generation;
+    function alive() { return gen === generation; }
+
+    var queued = false;
+    var listening = false;
+    var scrollable = 1;
+    function measureUnit() {
+      scrollable = Math.max(1, unitOuter.offsetHeight - unitPane.offsetHeight);
+    }
+    function schedule() {
+      if (!alive() || queued) return;
+      queued = true;
+      requestAnimationFrame(function () {
+        queued = false;
+        if (!alive()) return;
+        var top = unitOuter.getBoundingClientRect().top;
+        var p = Math.max(0, Math.min(1, -top / scrollable));
+        var next = 'scaleY(' + p + ')';
+        if (next !== lastScale) { fill.style.transform = next; lastScale = next; }
+        if (limeCue) {
+          var o = (p > 0.04 && p < 0.94) ? '1' : '0';
+          if (o !== lastCue) { limeCue.style.opacity = o; lastCue = o; }
+        }
+      });
+    }
+    function listen() {
+      if (listening) return;
+      listening = true;
+      window.addEventListener('scroll', schedule, { passive: true });
+      cleanups.push(function () {
+        window.removeEventListener('scroll', schedule);
+        listening = false;
+      });
+    }
+    var lastScale = '';
+    var lastCue = '';
+    measureUnit();
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(function () {
+        if (!alive()) return;
+        measureUnit();
+        schedule();
+      });
+      ro.observe(unitOuter);
+      ro.observe(unitPane);
+      cleanups.push(function () { ro.disconnect(); });
+    }
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        if (!alive()) return;
+        var near = false;
+        for (var i = 0; i < entries.length; i++) if (entries[i].isIntersecting) near = true;
+        if (near) { listen(); schedule(); }
+      }, { rootMargin: '40% 0px 40% 0px' });
+      io.observe(unitOuter);
+      cleanups.push(function () { io.disconnect(); });
+    } else {
+      listen();
+    }
+    schedule();
+  }
+
   function sync() {
-    if (simpleQuery.matches) stop();
+    stop();
+    if (simpleQuery.matches) startMobile();
     else start();
   }
   if (simpleQuery.addEventListener) simpleQuery.addEventListener('change', sync);
