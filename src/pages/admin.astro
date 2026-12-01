@@ -1,0 +1,418 @@
+---
+import '../styles/global.css';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>shop admin — green°</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body class="ad">
+    <header class="ad-bar gd-rail">
+      <a href="/" class="ad-brand">green<span class="gn-deg">°</span></a>
+      <button class="ad-text" type="button" id="ad-out" hidden>log out</button>
+    </header>
+
+    <main class="ad-main gd-rail">
+      <section id="ad-login">
+        <span class="gn-eyebrow">shop admin</span>
+        <h1 class="ad-title">sign in.</h1>
+        <form id="ad-login-form" class="ad-stack">
+          <label class="ad-label" for="ad-name">Name <span>only for an extra login</span></label>
+          <input class="ad-input" id="ad-name" name="name" autocomplete="username" />
+          <label class="ad-label" for="ad-password">Password</label>
+          <input class="ad-input" id="ad-password" name="password" type="password" autocomplete="current-password" required />
+          <button class="ad-button" type="submit">sign in</button>
+          <p class="ad-error" id="ad-login-error" hidden></p>
+        </form>
+      </section>
+
+      <section id="ad-app" hidden>
+        <p class="ad-hello" id="ad-hello"></p>
+        <nav class="ad-tabs" id="ad-tabs"></nav>
+        <div id="ad-panels"></div>
+      </section>
+    </main>
+
+    <script>
+      const login = document.getElementById('ad-login');
+      const app = document.getElementById('ad-app');
+      const panels = document.getElementById('ad-panels');
+      const tabs = document.getElementById('ad-tabs');
+      let role = '';
+
+      function esc(value) {
+        return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+        }[char]));
+      }
+      function rands(cents) {
+        return `R ${(cents / 100).toLocaleString('en-ZA', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+      }
+      async function api(path, options = {}) {
+        const response = await fetch(path, { credentials: 'same-origin', ...options });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.error || 'Something went wrong');
+        return body;
+      }
+      function field(label, id, value = '', type = 'text') {
+        return `<label class="ad-label" for="${id}">${label}</label><input class="ad-input" id="${id}" type="${type}" value="${esc(value)}" />`;
+      }
+
+      async function compress(file) {
+        const bitmap = await createImageBitmap(file);
+        let edge = 1600;
+        let blob = null;
+        while (edge >= 800) {
+          let quality = 0.82;
+          while (quality >= 0.45) {
+            blob = await render(bitmap, edge, quality);
+            if (blob && blob.size <= 200 * 1024) return blob;
+            quality = Math.round((quality - 0.08) * 100) / 100;
+          }
+          edge -= 400;
+        }
+        throw new Error('Could not shrink that photo enough. Try another.');
+      }
+      function render(bitmap, edge, quality) {
+        const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        return new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
+      }
+
+      document.getElementById('ad-login-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const error = document.getElementById('ad-login-error');
+        error.hidden = true;
+        try {
+          const body = await api('/api/admin/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: document.getElementById('ad-name').value,
+              password: document.getElementById('ad-password').value,
+            }),
+          });
+          await openApp(body);
+        } catch (err) {
+          error.hidden = false;
+          error.textContent = err.message;
+        }
+      });
+
+      document.getElementById('ad-out').addEventListener('click', async () => {
+        await api('/api/admin/logout', { method: 'POST' }).catch(() => {});
+        location.reload();
+      });
+
+      async function openApp(session) {
+        role = session.role;
+        login.hidden = true;
+        app.hidden = false;
+        document.getElementById('ad-out').hidden = false;
+        document.getElementById('ad-hello').textContent = role === 'maker'
+          ? `Hello ${session.name}. These are the bike deliveries and collections.`
+          : `Hello ${session.name}.`;
+        const items = role === 'maker'
+          ? [['friday', 'This Friday']]
+          : [['add', 'Add a piece'], ['pieces', 'Pieces'], ['friday', 'This Friday'], ['orders', 'Orders'], ['payments', 'Payments']];
+        tabs.innerHTML = items.map(([id, label], index) => `<button type="button" data-tab="${id}" class="${index === 0 ? 'is-on' : ''}">${label}</button>`).join('');
+        tabs.querySelectorAll('button').forEach((button) => button.addEventListener('click', () => show(button.dataset.tab)));
+        await show(items[0][0]);
+      }
+
+      async function show(id) {
+        tabs.querySelectorAll('button').forEach((button) => button.classList.toggle('is-on', button.dataset.tab === id));
+        panels.innerHTML = '<p class="ad-muted">Loading…</p>';
+        try {
+          if (id === 'add') renderAdd();
+          else if (id === 'pieces') await renderPieces();
+          else if (id === 'friday') await renderFriday();
+          else if (id === 'orders') await renderOrders();
+          else if (id === 'payments') await renderPayments();
+        } catch (err) {
+          panels.innerHTML = `<p class="ad-error">${esc(err.message)}</p>`;
+        }
+      }
+
+      function renderAdd() {
+        panels.innerHTML = `
+          <h2 class="ad-h">Add a piece</h2>
+          <form id="ad-add" class="ad-stack">
+            <label class="ad-label" for="ad-photos">Photos</label>
+            <input class="ad-input" id="ad-photos" type="file" accept="image/*" capture="environment" multiple />
+            <p class="ad-muted" id="ad-photo-note">Take or choose photos. They are shrunk before they upload.</p>
+            ${field('Title', 'ad-title')}
+            ${field('Price in rands', 'ad-price', '', 'text')}
+            <label class="ad-label" for="ad-desc">Description</label>
+            <textarea class="ad-input" id="ad-desc" rows="4"></textarea>
+            <button class="ad-button" type="submit">publish</button>
+            <button class="ad-button ad-button--quiet" type="button" id="ad-hide-save">save as hidden</button>
+            <p class="ad-error" id="ad-add-error" hidden></p>
+          </form>`;
+        const form = document.getElementById('ad-add');
+        form.addEventListener('submit', (event) => savePiece(event, true));
+        document.getElementById('ad-hide-save').addEventListener('click', (event) => savePiece(event, false));
+      }
+
+      async function savePiece(event, publish) {
+        event.preventDefault();
+        const error = document.getElementById('ad-add-error');
+        error.hidden = true;
+        const button = event.submitter || document.querySelector('#ad-add .ad-button');
+        button.disabled = true;
+        try {
+          const created = await api('/api/admin/products', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: document.getElementById('ad-title').value,
+              price: document.getElementById('ad-price').value,
+              description: document.getElementById('ad-desc').value,
+              publish,
+            }),
+          });
+          const files = [...document.getElementById('ad-photos').files];
+          for (const file of files) {
+            const blob = await compress(file);
+            const data = new FormData();
+            data.set('file', blob, 'photo.webp');
+            await api(`/api/admin/products/${created.product.id}/images`, { method: 'POST', body: data });
+          }
+          await show('pieces');
+        } catch (err) {
+          error.hidden = false;
+          error.textContent = err.message;
+          button.disabled = false;
+        }
+      }
+
+      async function renderPieces() {
+        const body = await api('/api/admin/products');
+        const cards = body.products.map((product) => `
+          <article class="ad-card">
+            ${product.images[0] ? `<img src="${esc(product.images[0].url)}" alt="" />` : ''}
+            <h3>${esc(product.title)}</h3>
+            <p>${esc(rands(product.priceCents))} · ${esc(product.status)}</p>
+            <div class="ad-row">
+              <button type="button" data-edit="${product.id}">edit</button>
+              <button type="button" data-hide="${product.id}">${product.status === 'hidden' ? 'publish' : 'hide'}</button>
+              <button type="button" data-sold="${product.id}">mark sold</button>
+            </div>
+            <form class="ad-stack" data-form="${product.id}" hidden>
+              <input class="ad-input" name="title" value="${esc(product.title)}" />
+              <input class="ad-input" name="price" value="${(product.priceCents / 100).toString()}" />
+              <textarea class="ad-input" name="description" rows="3">${esc(product.description)}</textarea>
+              <button class="ad-button" type="submit">save</button>
+            </form>
+          </article>`).join('');
+        panels.innerHTML = `<h2 class="ad-h">Pieces</h2>${cards || '<p class="ad-muted">Nothing here yet.</p>'}`;
+        panels.querySelectorAll('[data-edit]').forEach((button) => button.addEventListener('click', () => {
+          const form = panels.querySelector(`[data-form="${button.dataset.edit}"]`);
+          form.hidden = !form.hidden;
+        }));
+        panels.querySelectorAll('[data-form]').forEach((form) => form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          const data = new FormData(form);
+          await api(`/api/admin/products/${form.dataset.form}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title: data.get('title'), price: data.get('price'), description: data.get('description'), action: '' }),
+          });
+          await show('pieces');
+        }));
+        panels.querySelectorAll('[data-hide],[data-sold]').forEach((button) => button.addEventListener('click', async () => {
+          const id = button.dataset.hide || button.dataset.sold;
+          const card = body.products.find((item) => item.id === id);
+          const action = button.dataset.sold ? 'sold' : (card.status === 'hidden' ? 'publish' : 'hide');
+          await api(`/api/admin/products/${id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: card.title,
+              price: String(card.priceCents / 100),
+              description: card.description,
+              action,
+            }),
+          });
+          await show('pieces');
+        }));
+      }
+
+      function stopCard(stop, endpoint) {
+        const address = [stop.addressLine, stop.suburb, stop.city, stop.postalCode].filter(Boolean).join(', ');
+        const money = role === 'owner' && Number.isInteger(stop.totalCents)
+          ? `<p class="ad-money">${esc(rands(stop.totalCents))}</p>` : '';
+        const verb = stop.action === 'collected' ? 'mark collected' : 'mark delivered';
+        return `<article class="ad-card">
+          <p class="ad-kicker">${esc(stop.orderNumber)} · ${esc(stop.status)}</p>
+          <h3>${esc(stop.itemTitle)}</h3>
+          <p><strong>${esc(stop.customerName)}</strong><br /><a href="tel:${esc(stop.customerPhone)}">${esc(stop.customerPhone)}</a></p>
+          <p>${esc(address || stop.zoneLabel)}</p>
+          <p class="ad-muted">${esc(stop.zoneLabel)}</p>
+          ${stop.notes ? `<p>Note: ${esc(stop.notes)}</p>` : ''}
+          ${money}
+          <div class="ad-row">
+            ${role === 'owner' && stop.status === 'paid' ? `<button class="ad-button ad-button--quiet" type="button" data-do="${esc(stop.id)}" data-action="dispatched" data-endpoint="/api/admin/orders">mark dispatched</button>` : ''}
+            <button class="ad-button" type="button" data-do="${esc(stop.id)}" data-action="${esc(stop.action)}" data-endpoint="${endpoint}">${verb}</button>
+          </div>
+        </article>`;
+      }
+
+      async function renderFriday() {
+        const body = await api('/api/admin/dispatch');
+        const endpoint = role === 'maker' ? '/api/admin/dispatch' : '/api/admin/orders';
+        const zones = [
+          ['zone-a', 'Bike · Zone A — southern suburbs'],
+          ['zone-b', 'Bike · Zone B — CBD and Atlantic Seaboard'],
+          ['zone-c', 'Bike · Zone C — further in Cape Town'],
+        ];
+        const blocks = [
+          ['Collection in Kalk Bay', body.groups.collection],
+          ...zones.map(([id, label]) => [label, body.groups.bike[id]]),
+        ];
+        if (body.groups.courier) blocks.push(['Courier', body.groups.courier]);
+        const html = blocks.map(([label, stops]) => {
+          if (!stops?.length) return '';
+          return `<h3 class="ad-group">${esc(label)}</h3>${stops.map((stop) => stopCard(stop, endpoint)).join('')}`;
+        }).join('');
+        panels.innerHTML = `<h2 class="ad-h">This Friday</h2><p class="ad-friday">${esc(body.friday)}. Orders go out on Fridays.</p>${html || '<p class="ad-muted">Nothing to take out.</p>'}`;
+        if (role === 'owner') {
+          panels.querySelector('.ad-friday').insertAdjacentHTML('afterend', '<p class="ad-muted">Mark dispatched when a piece leaves. Beenwell marks bike drops as delivered.</p><div id="ad-dispatch-extra"></div>');
+        }
+        panels.querySelectorAll('[data-do]').forEach((button) => button.addEventListener('click', () => act(button)));
+      }
+
+      async function act(button) {
+        button.disabled = true;
+        const path = button.dataset.endpoint === '/api/admin/dispatch'
+          ? `/api/admin/dispatch/${button.dataset.do}`
+          : `/api/admin/orders/${button.dataset.do}`;
+        try {
+          await api(path, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: button.dataset.action }),
+          });
+          await show('friday');
+        } catch (err) {
+          button.disabled = false;
+          button.insertAdjacentHTML('afterend', `<p class="ad-error">${esc(err.message)}</p>`);
+        }
+      }
+
+      async function renderOrders() {
+        const body = await api('/api/admin/orders');
+        panels.innerHTML = `<h2 class="ad-h">Orders</h2>${body.orders.map((order) => `
+          <article class="ad-card">
+            <p class="ad-kicker">${esc(order.orderNumber)} · ${esc(order.status)}</p>
+            <h3>${esc(order.itemTitle)}</h3>
+            <p>${esc(rands(order.totalCents))} · ${esc(order.deliveryLabel)}</p>
+            <p>${esc(order.customerName)}<br />${esc(order.customerEmail)}<br /><a href="tel:${esc(order.customerPhone)}">${esc(order.customerPhone)}</a></p>
+            <p>${esc([order.addressLine, order.suburb, order.city, order.postalCode].filter(Boolean).join(', '))}</p>
+            <div class="ad-row">
+              ${order.status === 'paid' ? `<button type="button" data-order="${order.id}" data-action="dispatched">mark dispatched</button>` : ''}
+              ${order.status === 'pending' || order.status === 'paid' ? `<button type="button" data-order="${order.id}" data-action="cancelled">cancel</button>` : ''}
+            </div>
+          </article>`).join('') || '<p class="ad-muted">No orders yet.</p>'}`;
+        panels.querySelectorAll('[data-order]').forEach((button) => button.addEventListener('click', async () => {
+          button.disabled = true;
+          await api(`/api/admin/orders/${button.dataset.order}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: button.dataset.action }),
+          });
+          await show('orders');
+        }));
+      }
+
+      function when(iso) {
+        const date = new Date(iso);
+        if (Number.isNaN(date.getTime())) return iso || '';
+        return new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Africa/Johannesburg', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+        }).format(date);
+      }
+
+      async function renderPayments() {
+        const body = await api('/api/admin/payments');
+        const summary = body.summary || {};
+        const attempts = Object.values(summary).reduce((sum, count) => sum + (Number(count) || 0), 0);
+        panels.innerHTML = `
+          <h2 class="ad-h">Payments</h2>
+          <div class="ad-stats">
+            <div><strong>${attempts}</strong><span>attempts</span></div>
+            <div><strong>${summary.succeeded || 0}</strong><span>succeeded</span></div>
+            <div><strong>${summary.failed || 0}</strong><span>failed</span></div>
+          </div>
+          ${(body.attempts || []).map((row) => `<article class="ad-card ad-card--flat">
+            <p class="ad-kicker">${esc(row.status)} · ${esc(row.source)}</p>
+            <p>${esc(rands(row.amountCents))}</p>
+            <p class="ad-muted">${esc(when(row.at))}${row.errorCode ? ` · ${esc(row.errorCode)}` : ''}</p>
+          </article>`).join('')}`;
+      }
+
+      try {
+        const session = await api('/api/admin/session');
+        await openApp(session);
+      } catch {
+        login.hidden = false;
+      }
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  .ad { margin: 0; background: var(--color-bg); color: var(--color-ink); }
+  .ad-bar { display: flex; justify-content: space-between; align-items: center; padding-block: 20px; }
+  .ad-brand { font-family: var(--font-display); font-size: 28px; font-weight: 300; color: var(--color-ink); text-decoration: none; }
+  .ad-main { padding-bottom: 80px; }
+  .ad-title, .ad-h {
+    font-family: var(--font-display); font-weight: 300; letter-spacing: -0.03em;
+    font-size: clamp(2.4rem, 8vw, 4rem); line-height: 0.95; margin: 12px 0 24px;
+  }
+  .ad-h { font-size: clamp(2rem, 6vw, 3rem); }
+  .ad-hello { margin: 12px 0; color: var(--color-ink-soft); }
+  .ad-stack { display: flex; flex-direction: column; gap: 8px; max-width: 520px; }
+  .ad-label { font-size: 12px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-ink-soft); margin-top: 8px; }
+  .ad-label span { letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--color-ink-faint); }
+  .ad-input, .ad-button, .ad-text, .ad-tabs button, .ad-row button {
+    font: inherit; font-size: 16px;
+  }
+  .ad-input {
+    width: 100%; color: var(--color-ink); background: var(--color-bg);
+    border: 1px solid var(--color-rule); padding: 14px; border-radius: 0;
+  }
+  .ad-button, .ad-row button, .ad-tabs button {
+    min-height: 48px; border: 0; cursor: pointer;
+  }
+  .ad-button { background: var(--color-ink); color: var(--color-bg); padding: 14px 18px; margin-top: 8px; }
+  .ad-button--quiet, .ad-row button { background: transparent; color: var(--color-ink); border: 1px solid var(--color-rule); }
+  .ad-text { background: none; border: 0; color: var(--color-ink-soft); cursor: pointer; min-height: 44px; }
+  .ad-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin: 8px 0 20px; }
+  .ad-tabs button { background: transparent; color: var(--color-ink-soft); border-bottom: 2px solid transparent; padding: 8px 4px; white-space: nowrap; }
+  .ad-tabs button.is-on { color: var(--color-ink); border-color: var(--color-lime); }
+  .ad-card { border: 1px solid var(--color-rule); padding: 16px; margin-bottom: 12px; }
+  .ad-card img { width: 100%; max-height: 240px; aspect-ratio: 4 / 3; object-fit: cover; margin-bottom: 12px; }
+  .ad-card h3 { font-family: var(--font-display); font-weight: 400; font-size: 1.4rem; margin: 0 0 8px; }
+  .ad-card p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; }
+  .ad-card a { color: var(--color-ink); }
+  .ad-kicker { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-sage-deep); }
+  .ad-friday { padding: 12px 14px; background: var(--color-bg-tint); border: 1px solid var(--color-rule); }
+  .ad-group { margin: 22px 0 10px; font-size: 1rem; font-weight: 500; }
+  .ad-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ad-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+  .ad-stats div { border: 1px solid var(--color-rule); padding: 16px 8px; text-align: center; }
+  .ad-stats strong { display: block; font-family: var(--font-display); font-size: 2rem; font-weight: 300; }
+  .ad-stats span, .ad-muted { color: var(--color-ink-soft); font-size: 13px; }
+  .ad-money { font-family: var(--font-display); font-size: 1.3rem; }
+  .ad-error { color: #8b3a2a; }
+  .ad-card--flat { padding: 12px 0; border-left: 0; border-right: 0; }
+</style>

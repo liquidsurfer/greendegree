@@ -15,3 +15,10 @@ compatibility_date = "2024-12-01"
 binding = "DB"
 database_name = "greendegree"
 database_id = "306d13f8-d214-4b7b-808c-97651e6a317a"
+
+# Product photos. Create the bucket once, then add the same binding in the
+# Pages dashboard (Production and Preview) with variable name PRODUCT_IMAGES.
+# Do not add pages_build_output_dir here.
+[[r2_buckets]]
+binding = "PRODUCT_IMAGES"
+bucket_name = "greendegree-product-images"

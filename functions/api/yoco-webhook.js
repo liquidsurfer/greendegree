@@ -1,5 +1,6 @@
 import { MAX_WEBHOOK_BYTES, readWebhookSecret, verifyYocoWebhook } from '../../lib/yoco.js';
-import { applyWebhook } from '../../lib/payment-ledger.js';
+import { applyWebhook, summariseWebhook } from '../../lib/payment-ledger.js';
+import { syncShopFromWebhook } from '../../lib/shop-store.js';
 
 /** Authoritative Yoco events. Register this URL in the Yoco app and set YOCO_WEBHOOK_SECRET. */
 export async function onRequestPost(context) {
@@ -27,5 +28,7 @@ export async function onRequestPost(context) {
 
   const result = await applyWebhook(context.env, event);
   if (result.retry) return new Response(null, { status: 503 });
+  const shop = await syncShopFromWebhook(context.env, summariseWebhook(event));
+  if (shop.retry) return new Response(null, { status: 503 });
   return new Response(null, { status: 200 });
 }

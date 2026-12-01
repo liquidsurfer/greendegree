@@ -15,7 +15,9 @@ green° is a Cape Town non-profit that upcycles kites, denim, and parachutes int
 | Package manager | Bun |
 | Hosting | Cloudflare Pages (auto-deploy on `main`) |
 | Payments | Yoco (ZAR donations via Cloudflare Workers function) |
-| Product data | Airtable — fetched at build time, baked into static output |
+| Product data | D1 (`products`, `product_images`, `orders`) — live, not baked at build |
+| Product photos | Cloudflare R2 (`PRODUCT_IMAGES`) |
+| Shop admin | Pages Functions, owner and maker roles |
 | Image optimisation | Astro Image component (WebP, lazy loading) |
 | Fonts | Fraunces (display) · Inter (UI) — self-hosted, variable |
 
@@ -31,8 +33,9 @@ No JS framework. No UI component library. Styling is a custom CSS design system 
 | `/our-story` | `our-story.astro` | Brand narrative and mission |
 | `/articles` | `articles.astro` | Content hub |
 | `/donate` | `donate.astro` | Donation form (Yoco payment integration) |
-| `/shop` | `shop.astro` | Product listing (Airtable) |
-| `/shop/[slug]` | `shop/[slug].astro` | Product detail (statically generated at build) |
+| `/shop` | `shop.astro` | Live catalogue (available pieces, sold pieces for 14 days) |
+| `/shop/:slug` | `shop/view.astro` + `functions/shop/[slug].js` | Piece, gallery, delivery, Yoco checkout |
+| `/admin` | `admin.astro` | Owner and maker shop admin |
 | `/contact` | `contact.astro` | Contact form |
 | `/coming-soon` | `coming-soon.astro` | Shop placeholder |
 | `/privacy` | `privacy.astro` | Privacy policy |
@@ -45,13 +48,16 @@ No JS framework. No UI component library. Styling is a custom CSS design system 
 
 ```
 greendegree/
-├── functions/api/charge.js         # Create a Yoco checkout and record the attempt
-├── functions/api/confirm.js        # Donor returned; verify the checkout and update the row
-├── functions/api/yoco-webhook.js   # Signed Yoco webhook; authoritative payment outcome
-├── lib/yoco.js                     # Checkout API + webhook signature helpers
-├── lib/payment-ledger.js           # D1 payment_attempts ledger
-├── migrations/                     # D1 SQL for payment_attempts
-├── wrangler.toml                   # D1 binding name (DB); not the Pages source of truth
+├── functions/api/charge.js         # Donation checkout
+├── functions/api/confirm.js        # Donor returned; verify the checkout
+├── functions/api/yoco-webhook.js   # Signed Yoco webhook; also marks a shop piece sold
+├── functions/api/shop/             # Catalogue, checkout, photos
+├── functions/api/admin/            # Owner and maker admin, checked on every route
+├── lib/delivery.js                 # Suburbs, zones, and fees
+├── lib/shop.js                     # Reservation, sold window, payment rules
+├── lib/permissions.js              # Owner and maker capabilities
+├── migrations/                     # 0001 payment_attempts, 0002 shop
+├── wrangler.toml                   # DB and PRODUCT_IMAGES bindings. No pages_build_output_dir.
 ├── public/                   # Static assets (fonts, favicon, OG image, robots.txt)
 ├── src/
 │   ├── assets/images/        # Product and page images
@@ -59,11 +65,9 @@ greendegree/
 │   │   ├── brand.ts          # Brand constants (name, emails, social)
 │   │   └── routes.ts         # Route definitions
 │   ├── components/
-│   │   └── ProductCard.astro # Reusable product tile
+│   │   └── Rail.astro        # Shared content rail
 │   ├── layouts/
-│   │   └── Layout.astro      # Global wrapper — nav, header, footer
-│   ├── lib/
-│   │   └── products.ts       # Airtable product fetching + mock fallback
+│   │   └── Layout.astro      # Nav, footer, shared rail
 │   ├── pages/                # File-based routing (one file = one route)
 │   └── styles/
 │       └── global.css        # Full design system (~3,500 lines, CSS custom properties)
@@ -88,12 +92,14 @@ bun run preview   # preview the build locally
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `YOCO_SECRET_KEY` | Yes (donate page) | Yoco **secret** key (`sk_live_…` in production). Not the public `pk_` key. |
-| `YOCO_WEBHOOK_SECRET` | To record payments when the donor never returns | `whsec_…` returned once when the webhook is registered |
-| `PAYMENTS_TENANT_ID` | No (defaults to `greendegree`) | Merchant id stored on every attempt, so later clients can share the table |
-| `AIRTABLE_API_KEY` | No (products fall back to mock data) | Airtable read token for the product catalogue |
-| `AIRTABLE_BASE_ID` | No | Airtable base ID |
-| `AIRTABLE_TABLE_NAME` | No (defaults to `Products`) | Airtable products table |
+| `YOCO_SECRET_KEY` | Yes (donate and shop) | Yoco **secret** key (`sk_live_…` in production). Not the public `pk_` key. |
+| `YOCO_WEBHOOK_SECRET` | Yes | `whsec_…` for `POST /api/yoco-webhook` |
+| `PAYMENTS_TENANT_ID` | No (defaults to `greendegree`) | Merchant id on payments, products, and orders |
+| `ADMIN_PASSWORD` | Yes, for the owner | Full shop admin. Also signs the session cookie unless `SESSION_SECRET` is set. At least 8 characters. |
+| `MAKER_PASSWORD` | Yes, for Beenwell | This Friday's bike deliveries and collections only. Must differ from `ADMIN_PASSWORD`. |
+| `SESSION_SECRET` | No | Signs admin cookies if you do not want to reuse `ADMIN_PASSWORD`. |
+| `SHOP_FROM_EMAIL` | No | From address once Email Sending is on. Defaults to `anne@greendegree.org`. |
+| `SHOP_OWNER_EMAIL` | No | Paid-order notification. Defaults to `anne@greendegree.org`. |
 
 Set these in the Cloudflare Pages dashboard under Settings → Environment Variables — never commit them. The Pages Functions read them at request time. `YOCO_SECRET_KEY` must be the live secret key on production; a test key creates checkouts that reject real cards. Payment attempts are stored in Cloudflare D1 through the `DB` binding. If that binding is missing, donations still check out and nothing is written.
 
@@ -139,7 +145,41 @@ Register one webhook in the Yoco app (there is a limit of five) for `https://gre
 
 Cloudflare Pages builds and deploys automatically when `main` is updated. Build command: `bun run build`. Output directory: `dist`.
 
-The Yoco payment routes (`functions/api/charge.js`, `functions/api/confirm.js`, `functions/api/yoco-webhook.js`) run as Cloudflare Pages Functions and deploy with the site. Product photos for the future shop will go in Cloudflare R2. No bucket or upload code is in this change.
+The Yoco payment routes and the shop routes run as Cloudflare Pages Functions and deploy with the site.
+
+---
+
+## Shop setup
+
+Do this for Production, and again for Preview if the preview shop should take payments.
+
+1. **Migration.** `0001` is already applied. Apply the shop tables:
+
+   ```bash
+   npx wrangler d1 execute greendegree --remote --file=migrations/0002_shop.sql
+   ```
+
+2. **Photos.** Create an R2 bucket named `greendegree-product-images`. In the Pages project → Settings → Bindings, add an R2 binding with variable name `PRODUCT_IMAGES`. The binding is also in `wrangler.toml`. Do not add `pages_build_output_dir` to that file.
+
+3. **Passwords.** Set `ADMIN_PASSWORD` (owner: products, prices, payments, dispatch) and `MAKER_PASSWORD` (maker: this Friday's bike deliveries and Kalk Bay collections, plus mark delivered or collected). At least 8 characters, and they must not match. On `/admin`, leave the name blank for these two.
+
+   Extra people can have a row in `admin_users`. The password is stored as a PBKDF2 hash:
+
+   ```bash
+   node scripts/hash-admin-password.mjs 'a long password' 'Beenwell' maker
+   ```
+
+   Run the printed `INSERT` with `wrangler d1 execute`. Sign in with that name and password.
+
+4. **Cloudflare Access.** Preferred in front of the password. Create a self-hosted Access application for `greendegree.org/admin` and `greendegree.org/api/admin`, and allow Anne and Beenwell. The role check still runs on every admin API, so the maker password cannot open prices, payments, or product editing.
+
+5. **Email.** Checkout does not wait on email. To send the customer confirmation, the owner notification, and the dispatched note, onboard `greendegree.org` on Cloudflare Email Sending and add a `send_email` binding named `EMAIL`. Set `SHOP_FROM_EMAIL` to an address on that domain. Until then the worker logs `email_not_configured` and the order still completes.
+
+6. **Fees.** Edit `lib/delivery.js` to change suburbs or prices (collection in Kalk Bay is free, bike zones are R100 / R150 / R200, courier defaults to R150). The fee is recalculated on the server. A price sent by the browser is ignored.
+
+7. **Yoco.** The shop uses the same webhook as donations (`https://greendegree.org/api/yoco-webhook`). A succeeded payment marks the piece sold once. A repeated webhook does not sell it again or send a second confirmation.
+
+`orders.kind = 'custom'` and the maker capabilities `custom.read` and `custom.update_status` are reserved for a later custom-bag request (fabrics, style, notes, photos, production status). That flow is not built. Quotes and payments stay off the maker role.
 
 ---
 

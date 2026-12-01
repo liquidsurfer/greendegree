@@ -7,10 +7,15 @@ import sitemap from '@astrojs/sitemap';
 export default defineConfig({
   site: 'https://greendegree.org',
   integrations: [
-    // /shop and its product pages stay reachable by direct URL but are not
-    // linked from anywhere while the online shop is closed. Keep them out of
-    // the sitemap so search engines don't surface them.
-    sitemap({ filter: (page) => !new URL(page).pathname.startsWith('/shop') }),
+    sitemap({
+      filter: (page) => {
+        const path = new URL(page).pathname;
+        if (path.startsWith('/admin')) return false;
+        if (path.startsWith('/shop/view')) return false;
+        if (path.startsWith('/shop/order')) return false;
+        return true;
+      },
+    }),
   ],
   // Astro 7 changed the default to 'jsx', which deletes the newlines between
   // inline elements instead of collapsing them to a space. The homepage hero

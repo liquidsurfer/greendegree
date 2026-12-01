@@ -1,63 +1,83 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import ProductCard from '../components/ProductCard.astro';
-import { getProducts } from '../lib/products';
-
-const products = await getProducts();
-const inStock = products.filter(p => p.inStock);
-const soldOut = products.filter(p => !p.inStock);
-const ordered = [...inStock, ...soldOut];
 ---
 
 <Layout
   title="shop — green°"
-  description="Upcycled bags handcrafted in Cape Town from donated kites, denim and parachutes. 100% of profits supply stationery to primary schools in the Western Cape, South Africa."
+  description="One-of-a-kind bags handcrafted in Cape Town from donated kites, denim and parachutes. 100% of profits supply stationery to primary schools in the Western Cape."
 >
 
 <header class="sh-hero gd-rail">
   <span class="gn-eyebrow sh-hero__eyebrow">shop</span>
   <h1 class="sh-hero__title">every purchase<br>equips a child<span class="gn-deg">.</span></h1>
-  <p class="sh-hero__sub">Bags handcrafted in Cape Town from donated kites, denim and parachutes.<br>100% of profits go directly to stationery for schools in the Western Cape.</p>
+  <p class="sh-hero__sub">Each piece is one of a kind, sewn in Cape Town from donated kites, denim and parachutes. When it is sold, it is gone.</p>
 </header>
 
 <section class="sh-grid-section gd-rail">
-  {ordered.length === 0 ? (
-    <p class="sh-empty">No products available right now — check back soon.</p>
-  ) : (
-    <ul class="sh-grid" role="list">
-      {ordered.map(product => (
-        <li>
-          <ProductCard product={product} />
-        </li>
-      ))}
-    </ul>
-  )}
+  <p class="sh-empty" id="sh-status">Loading the pieces…</p>
+  <ul class="sh-grid" id="sh-grid" role="list" hidden></ul>
 </section>
 
 <section class="sh-note">
   <div class="sh-note__inner gd-rail">
-    <span class="gn-eyebrow sh-note__eyebrow">how it works</span>
-    <p class="sh-note__text">
-      We sell at our annual open day and by enquiry year-round. To order, hit <strong>enquire</strong> on any product and Anne will be in touch to arrange payment and collection.
-    </p>
+    <span class="gn-eyebrow sh-note__eyebrow">how it gets to you</span>
+    <p class="sh-note__text">Orders go out on Fridays. Collect in Kalk Bay, ask Beenwell to bring it by bike across Cape Town, or send it by courier.</p>
   </div>
 </section>
 
 </Layout>
 
-<style>
-/* ============================================================
-   SHOP PAGE
-   ============================================================ */
+<script>
+  const status = document.getElementById('sh-status');
+  const grid = document.getElementById('sh-grid');
 
-.sh-hero {
-  padding-block: 144px 80px;
-}
+  function esc(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[char]));
+  }
 
-.sh-hero__eyebrow {
-  margin-bottom: 32px;
-}
+  function rands(cents) {
+    const amount = cents / 100;
+    const whole = Number.isInteger(amount);
+    return `R ${amount.toLocaleString('en-ZA', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })}`;
+  }
 
+  try {
+    const response = await fetch('/api/shop/products');
+    const body = await response.json();
+    const products = response.ok && Array.isArray(body.products) ? body.products : [];
+    if (!products.length) {
+      status.textContent = 'No pieces available right now — check back soon.';
+    } else {
+      status.hidden = true;
+      grid.hidden = false;
+      grid.innerHTML = products.map((product) => {
+        const photo = product.images?.[0]
+          ? `<img class="sh-card__img" src="${esc(product.images[0])}" alt="${esc(product.title)}" loading="lazy" decoding="async" />`
+          : `<div class="sh-card__placeholder">${esc(product.title)}</div>`;
+        const badge = product.sold ? '<div class="sh-card__sold">sold</div>' : '';
+        return `<li><a class="sh-card" href="/shop/${esc(product.slug)}">
+          <div class="sh-card__img-wrap">${photo}${badge}</div>
+          <div class="sh-card__body">
+            <h2 class="sh-card__name">${esc(product.title)}</h2>
+            <p class="sh-card__desc">${esc(product.description)}</p>
+            <div class="sh-card__footer">
+              <span class="sh-card__price">${esc(rands(product.priceCents))}</span>
+              <span class="sh-card__cta">${product.sold ? 'sold' : 'view piece →'}</span>
+            </div>
+          </div>
+        </a></li>`;
+      }).join('');
+    }
+  } catch {
+    status.textContent = 'The shop is not loading right now. Email anne@greendegree.org and we will help.';
+  }
+</script>
+
+<style is:global>
+.sh-hero { padding-block: 144px 80px; }
+.sh-hero__eyebrow { margin-bottom: 32px; }
 .sh-hero__title {
   font-family: var(--font-display);
   font-size: clamp(3rem, 7vw, 6.5rem);
@@ -67,21 +87,14 @@ const ordered = [...inStock, ...soldOut];
   color: var(--color-ink);
   margin: 0 0 24px;
 }
-
 .sh-hero__sub {
   font-size: 17px;
   color: var(--color-ink-soft);
   line-height: 1.65;
-  max-width: 560px;
+  max-width: 52ch;
   margin: 0;
 }
-
-/* Grid */
-
-.sh-grid-section {
-  padding-bottom: 96px;
-}
-
+.sh-grid-section { padding-bottom: 96px; }
 .sh-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -90,56 +103,57 @@ const ordered = [...inStock, ...soldOut];
   margin: 0;
   padding: 0;
 }
-
-.sh-grid li {
+.sh-grid li { display: flex; }
+.sh-empty { color: var(--color-ink-soft); font-size: 17px; padding: 48px 0; margin: 0; }
+.sh-card {
+  background: var(--color-bg);
+  border: 1px solid var(--color-rule);
   display: flex;
   flex-direction: column;
+  flex: 1;
+  text-decoration: none;
+  color: inherit;
 }
-
-.sh-empty {
-  color: var(--color-ink-soft);
-  font-size: 17px;
-  padding: 48px 0;
-}
-
-/* How it works note */
-
-.sh-note {
+.sh-card__img-wrap {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
   background: var(--color-bg-tint);
-  border-top: 1px solid var(--color-rule);
-  padding-block: 64px;
 }
-
-.sh-note__inner {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+.sh-card__img { width: 100%; height: 100%; object-fit: cover; transition: transform 600ms var(--ease-out); }
+.sh-card:hover .sh-card__img { transform: scale(1.04); }
+.sh-card__placeholder {
+  width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--color-ink-faint); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
 }
-
-.sh-note__text {
-  font-size: 17px;
-  color: var(--color-ink-soft);
-  max-width: 600px;
-  margin: 0;
-  line-height: 1.65;
+.sh-card__sold {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(26, 26, 23, 0.45);
+  font-size: 12px; font-weight: 500; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-bg);
 }
-
-/* Responsive */
-
-@media (max-width: 900px) {
-  .sh-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
+.sh-card__body { padding: 24px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.sh-card__name { font-family: var(--font-display); font-size: 22px; font-weight: 400; line-height: 1.2; }
+.sh-card__desc {
+  font-size: 15px; color: var(--color-ink-soft); line-height: 1.6; margin: 0; flex: 1;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
-
+.sh-card__footer {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 8px; padding-top: 20px; border-top: 1px solid var(--color-rule);
+}
+.sh-card__price { font-family: var(--font-display); font-size: 20px; font-weight: 300; }
+.sh-card__cta {
+  font-size: 13px; font-weight: 500; letter-spacing: 0.04em; color: var(--color-sage-deep);
+  border-bottom: 1px solid var(--color-sage-deep); padding-bottom: 1px;
+}
+.sh-note { background: var(--color-bg-tint); border-top: 1px solid var(--color-rule); padding-block: 64px; }
+.sh-note__inner { display: flex; flex-direction: column; gap: 20px; }
+.sh-note__text { font-size: 17px; color: var(--color-ink-soft); max-width: 52ch; margin: 0; line-height: 1.65; }
+@media (max-width: 900px) { .sh-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 720px) {
-  .sh-hero {
-    padding-block: 96px 48px;
-  }
-
-  .sh-grid {
-    grid-template-columns: 1fr;
-  }
-
+  .sh-hero { padding-block: 96px 48px; }
+  .sh-grid { grid-template-columns: 1fr; }
 }
 </style>

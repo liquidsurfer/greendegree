@@ -525,8 +525,7 @@ img { display: block; }
   margin: 12px 0 0;
   max-width: 48ch;
 }
-/* The online shop is not open yet, so this is a status note, not a button. */
-.hp-collections__soon {
+a.hp-collections__soon {
   font-family: var(--font-ui);
   font-size: 12px;
   font-weight: 500;
@@ -535,7 +534,14 @@ img { display: block; }
   color: var(--color-sage-deep);
   white-space: nowrap;
   align-self: flex-end;
-  padding-bottom: 4px;
+  padding-bottom: 2px;
+  text-decoration: none;
+  border-bottom: 1px solid var(--color-sage-deep);
+}
+a.hp-collections__soon:hover { color: var(--color-ink); border-color: var(--color-ink); }
+@media (max-width: 720px) {
+  .hp-collections__head { flex-wrap: wrap; }
+  a.hp-collections__soon { white-space: normal; }
 }
 
 .hp-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
