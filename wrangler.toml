@@ -1,0 +1,18 @@
+# D1 binding for payment attempts.
+#
+# This file has no pages_build_output_dir on purpose. A Wrangler file that
+# includes that key becomes the source of truth for the Pages project and
+# would replace the dashboard settings that already hold YOCO_SECRET_KEY.
+# Keep those secrets in the Cloudflare Pages dashboard.
+#
+# After `npx wrangler d1 create greendegree`, paste the printed id below.
+# Then bind that database in the Pages dashboard (Production and Preview)
+# with the variable name DB. See the README.
+
+name = "greendegree"
+compatibility_date = "2024-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "greendegree"
+database_id = "REPLACE_AFTER_WRANGLER_D1_CREATE"

@@ -5,7 +5,7 @@ import { onRequestPost as charge } from '../functions/api/charge.js';
 import { onRequestPost as confirm } from '../functions/api/confirm.js';
 import { onRequestPost as webhook } from '../functions/api/yoco-webhook.js';
 import {
-  lookupQuery,
+  attemptLookup,
   mergeFields,
   nextStatus,
   outcomeFromReturn,
@@ -14,7 +14,6 @@ import {
 import { readSecret, readWebhookSecret, verifyYocoWebhook, yocoRedirectUrl } from '../lib/yoco.js';
 
 const LIVE_KEY = 'sk_live_TESTSECRET123';
-const SERVICE_KEY = 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.signatureXX';
 const ATTEMPT = '11111111-1111-4111-8111-111111111111';
 const ROW_ID = '22222222-2222-4222-8222-222222222222';
 
@@ -57,12 +56,13 @@ describe('ledger transitions', () => {
     assert.equal(outcomeFromReturn(null, 'failure').status, 'failed');
   });
 
-  it('builds a PostgREST lookup and drops unsafe ids', () => {
-    const query = lookupQuery({ tenantId: 'greendegree', attemptId: ATTEMPT });
-    assert.match(query, new RegExp(`attempt_id=eq.${ATTEMPT}`));
-    assert.match(query, /tenant_id=eq.greendegree/);
-    assert.equal(lookupQuery({ tenantId: 'greendegree', attemptId: "x' or true" }), '');
-    assert.match(lookupQuery({ tenantId: 'greendegree', checkoutId: 'ch_ok' }), /checkout_id=eq.ch_ok/);
+  it('looks up an attempt with bound parameters and drops unsafe ids', () => {
+    const query = attemptLookup({ tenantId: 'greendegree', attemptId: ATTEMPT });
+    assert.match(query.sql, /attempt_id = \?/);
+    assert.equal(query.sql.includes(ATTEMPT), false);
+    assert.deepEqual(query.binds, ['greendegree', ATTEMPT]);
+    assert.equal(attemptLookup({ tenantId: 'greendegree', attemptId: "x' or true" }), null);
+    assert.deepEqual(attemptLookup({ tenantId: 'greendegree', checkoutId: 'ch_ok' }).binds, ['greendegree', 'ch_ok']);
   });
 
   it('does not let a webhook amount replace the amount we charged', () => {
@@ -134,52 +134,40 @@ describe('charge endpoint', () => {
   });
 
   it('records a created attempt and a provider failure without leaking the secret', async () => {
-    const rows = [];
+    const db = createDb();
     const logs = [];
     const original = console.error;
     console.error = (...args) => logs.push(args.map(String).join(' '));
-    globalThis.fetch = async (url, init) => {
-      const href = String(url);
-      if (href.includes('payments.yoco.com')) {
-        return jsonResponse({ message: `bad key ${LIVE_KEY}` }, 403);
-      }
-      rows.push(JSON.parse(init.body));
-      return jsonResponse([]);
+    globalThis.fetch = async (url) => {
+      assert.equal(String(url).includes('payments.yoco.com'), true);
+      return jsonResponse({ message: `bad key ${LIVE_KEY}` }, 403);
     };
 
     try {
-      const res = await charge(request({ amountInCents: 15000 }, { supabase: true }));
+      const res = await charge(request({ amountInCents: 15000 }, { db }));
       assert.equal(res.status, 502);
       const body = await res.json();
       assert.deepEqual(body, { error: 'Payment provider error' });
-      assert.equal(rows[0].status, 'failed');
-      assert.equal(rows[0].amount_cents, 15000);
-      assert.equal(rows[0].currency, 'ZAR');
-      assert.equal(rows[0].tenant_id, 'greendegree');
-      assert.equal(rows[0].provider, 'yoco');
-      assert.match(rows[0].error_message, /\[redacted\]/);
-      assert.equal(JSON.stringify(rows).includes(LIVE_KEY), false);
-      assert.equal(JSON.stringify(rows).includes(SERVICE_KEY), false);
+      assert.equal(db.rows[0].status, 'failed');
+      assert.equal(db.rows[0].amount_cents, 15000);
+      assert.equal(db.rows[0].currency, 'ZAR');
+      assert.equal(db.rows[0].tenant_id, 'greendegree');
+      assert.equal(db.rows[0].provider, 'yoco');
+      assert.match(db.rows[0].error_message, /\[redacted\]/);
+      assert.equal(JSON.stringify(db.rows).includes(LIVE_KEY), false);
       assert.equal(logs.join('\n').includes(LIVE_KEY), false);
-      assert.equal(logs.join('\n').includes(SERVICE_KEY), false);
     } finally {
       console.error = original;
     }
   });
 
   it('refuses a redirect that is not Yoco and still records the attempt', async () => {
-    const rows = [];
-    globalThis.fetch = async (url, init) => {
-      if (String(url).includes('payments.yoco.com')) {
-        return jsonResponse({ id: 'ch_abc', redirectUrl: 'https://evil.example/pay', status: 'created', processingMode: 'live' });
-      }
-      rows.push(JSON.parse(init.body));
-      return jsonResponse([]);
-    };
-    const res = await charge(request({ amountInCents: 15000 }, { supabase: true }));
+    const db = createDb();
+    globalThis.fetch = async () => jsonResponse({ id: 'ch_abc', redirectUrl: 'https://evil.example/pay', status: 'created', processingMode: 'live' });
+    const res = await charge(request({ amountInCents: 15000 }, { db }));
     assert.equal(res.status, 502);
-    assert.equal(rows[0].error_code, 'invalid_redirect');
-    assert.equal(rows[0].checkout_id, 'ch_abc');
+    assert.equal(db.rows[0].error_code, 'invalid_redirect');
+    assert.equal(db.rows[0].checkout_id, 'ch_abc');
   });
 
   it('trims the secret key before the Yoco call', async () => {
@@ -196,60 +184,31 @@ describe('charge endpoint', () => {
 
 describe('confirm endpoint', () => {
   it('does not record success from the redirect alone', async () => {
-    const patches = [];
-    globalThis.fetch = async (url, init) => {
-      const href = String(url);
-      if (href.includes('/rest/v1/payment_attempts') && (!init?.method || init.method === 'GET')) {
-        return jsonResponse([storedAttempt()]);
-      }
-      if (href.includes('payments.yoco.com')) {
-        return jsonResponse({ id: 'ch_abc', status: 'created', paymentId: null, amount: 15000 });
-      }
-      patches.push(JSON.parse(init.body));
-      return jsonResponse([]);
-    };
+    const db = createDb([storedAttempt()]);
+    globalThis.fetch = async () => jsonResponse({ id: 'ch_abc', status: 'created', paymentId: null, amount: 15000 });
 
-    const res = await confirm(post('https://greendegree.org/api/confirm', { attemptId: ATTEMPT, signal: 'success' }, supabaseEnv()));
+    const res = await confirm(post('https://greendegree.org/api/confirm', { attemptId: ATTEMPT, signal: 'success' }, d1Env(db)));
     assert.equal(res.status, 200);
     assert.equal((await res.json()).status, 'created');
-    assert.equal(patches[0].status, 'created');
-    assert.equal(patches[0].error_code, 'unconfirmed');
+    assert.equal(db.updates[0].status, 'created');
+    assert.equal(db.updates[0].error_code, 'unconfirmed');
   });
 
   it('records succeeded only when Yoco reports the checkout completed', async () => {
-    const patches = [];
-    globalThis.fetch = async (url, init) => {
-      const href = String(url);
-      if (href.includes('/rest/v1/payment_attempts') && (!init?.method || init.method === 'GET')) {
-        return jsonResponse([storedAttempt()]);
-      }
-      if (href.includes('payments.yoco.com')) {
-        return jsonResponse({ id: 'ch_abc', status: 'completed', paymentId: 'p_999', amount: 15000 });
-      }
-      patches.push(JSON.parse(init.body));
-      return jsonResponse([]);
-    };
-    const res = await confirm(post('https://greendegree.org/api/confirm', { attemptId: ATTEMPT, signal: 'success' }, supabaseEnv()));
+    const db = createDb([storedAttempt()]);
+    globalThis.fetch = async () => jsonResponse({ id: 'ch_abc', status: 'completed', paymentId: 'p_999', amount: 15000 });
+    const res = await confirm(post('https://greendegree.org/api/confirm', { attemptId: ATTEMPT, signal: 'success' }, d1Env(db)));
     assert.equal((await res.json()).status, 'succeeded');
-    assert.equal(patches[0].payment_id, 'p_999');
-    assert.equal(patches[0].status, 'succeeded');
+    assert.equal(db.updates[0].payment_id, 'p_999');
+    assert.equal(db.updates[0].status, 'succeeded');
   });
 
   it('records a cancel from the return URL', async () => {
-    const patches = [];
-    globalThis.fetch = async (url, init) => {
-      if (String(url).includes('/rest/v1/payment_attempts') && (!init?.method || init.method === 'GET')) {
-        return jsonResponse([storedAttempt()]);
-      }
-      if (String(url).includes('payments.yoco.com')) {
-        return jsonResponse({ id: 'ch_abc', status: 'started', paymentId: null });
-      }
-      patches.push(JSON.parse(init.body));
-      return jsonResponse([]);
-    };
-    const res = await confirm(post('https://greendegree.org/api/confirm', { attemptId: ATTEMPT, signal: 'cancel' }, supabaseEnv()));
+    const db = createDb([storedAttempt()]);
+    globalThis.fetch = async () => jsonResponse({ id: 'ch_abc', status: 'started', paymentId: null });
+    const res = await confirm(post('https://greendegree.org/api/confirm', { attemptId: ATTEMPT, signal: 'cancel' }, d1Env(db)));
     assert.equal((await res.json()).status, 'cancelled');
-    assert.equal(patches[0].status, 'cancelled');
+    assert.equal(db.updates[0].status, 'cancelled');
   });
 });
 
@@ -290,22 +249,15 @@ describe('webhook endpoint', () => {
     stale.set('webhook-signature', `v1,${sign(rawKey, 'msg_1', Math.floor(now / 1000) - 1000, body)}`);
     assert.equal((await verifyYocoWebhook(body, stale, decoded.bytes, now)).reason, 'stale');
 
-    let patched = null;
-    globalThis.fetch = async (url, init) => {
-      if (String(url).includes('/rest/v1/payment_attempts') && (!init?.method || init.method === 'GET')) {
-        return jsonResponse([storedAttempt()]);
-      }
-      patched = JSON.parse(init.body);
-      return jsonResponse([]);
-    };
+    const db = createDb([storedAttempt()]);
     const accepted = await webhook({
       request: new Request('https://greendegree.org/api/yoco-webhook', { method: 'POST', headers, body }),
-      env: { ...supabaseEnv(), YOCO_WEBHOOK_SECRET: secret },
+      env: { ...d1Env(db), YOCO_WEBHOOK_SECRET: secret },
     });
     assert.equal(accepted.status, 200);
-    assert.equal(patched.status, 'succeeded');
-    assert.equal(patched.payment_id, 'p_1');
-    assert.match(patched.history, /evt_9/);
+    assert.equal(db.updates[0].status, 'succeeded');
+    assert.equal(db.updates[0].payment_id, 'p_1');
+    assert.match(db.updates[0].history, /evt_9/);
   });
 });
 
@@ -327,12 +279,68 @@ function signedRequest(secret, rawKey, event) {
   });
 }
 
-function supabaseEnv(extra = {}) {
+function d1Env(db, extra = {}) {
   return {
     YOCO_SECRET_KEY: LIVE_KEY,
-    SUPABASE_URL: 'https://example.supabase.co',
-    SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY,
+    DB: db,
     ...extra,
+  };
+}
+
+function createDb(seed = []) {
+  const rows = seed.map((row) => ({ ...row }));
+  const updates = [];
+  return {
+    rows,
+    updates,
+    prepare(sql) {
+      let binds = [];
+      const statement = {
+        bind(...values) {
+          binds = values;
+          return statement;
+        },
+        async run() {
+          if (/^\s*INSERT/i.test(sql)) {
+            const cols = sql.slice(sql.indexOf('(') + 1, sql.indexOf(')')).split(',').map((col) => col.trim());
+            const row = {};
+            cols.forEach((col, index) => { row[col] = binds[index]; });
+            rows.push(row);
+            return { success: true };
+          }
+          if (/^\s*UPDATE/i.test(sql)) {
+            const setPart = sql.slice(sql.toUpperCase().indexOf('SET') + 3, sql.toUpperCase().indexOf('WHERE'));
+            const cols = [...setPart.matchAll(/([a-z_]+)\s*=\s*\?/g)].map((match) => match[1]);
+            const id = binds[cols.length];
+            const tenantId = binds[cols.length + 1];
+            const row = rows.find((item) => item.id === id && item.tenant_id === tenantId);
+            if (!row) throw new Error('row not found');
+            const patch = {};
+            cols.forEach((col, index) => {
+              row[col] = binds[index];
+              patch[col] = binds[index];
+            });
+            updates.push(patch);
+            return { success: true };
+          }
+          throw new Error(`unexpected sql: ${sql}`);
+        },
+        async first() {
+          const tenantId = binds[0];
+          const row = rows.find((item) => {
+            if (item.tenant_id !== tenantId) return false;
+            if (sql.includes('attempt_id = ?') && sql.includes('checkout_id = ?')) {
+              return item.attempt_id === binds[1] || item.checkout_id === binds[2];
+            }
+            if (sql.includes('attempt_id = ?')) return item.attempt_id === binds[1];
+            if (sql.includes('checkout_id = ?')) return item.checkout_id === binds[1];
+            return false;
+          });
+          return row ? { ...row } : null;
+        },
+      };
+      return statement;
+    },
   };
 }
 
@@ -353,7 +361,7 @@ function request(body, options = {}) {
   return {
     env: {
       YOCO_SECRET_KEY: options.key ?? LIVE_KEY,
-      ...(options.supabase ? supabaseEnv() : {}),
+      ...(options.db ? { DB: options.db } : {}),
     },
     request: new Request('https://greendegree.org/api/charge', {
       method: 'POST',
