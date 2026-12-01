@@ -29,7 +29,7 @@ const organizationSchema = {
 ---
 
 <!doctype html>
-<html lang="en" class={isHome ? '' : 'nav-revealed'}>
+<html lang="en" class:list={[isHome && 'is-home', !isHome && 'nav-revealed']}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

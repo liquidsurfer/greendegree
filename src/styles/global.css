@@ -268,6 +268,35 @@ img { display: block; }
 
 @media (min-width: 821px) { .g-fab, .g-menu { display: none; } }
 
+/* Homepage on a phone: the menu button is on the photo from the first
+   paint. A solid cream disc keeps the ink icon readable over the
+   picture. Above 820px the button is not used, so a touch screen that
+   wide shows the bar instead. A fine pointer still reveals the bar
+   only after the hero scrolls away. */
+@media (max-width: 820px) {
+  :root.is-home .g-fab--menu {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+    background: var(--color-bg);
+    color: var(--color-ink);
+    border-color: rgba(26, 26, 23, 0.22);
+  }
+}
+@media ((hover: none) and (pointer: coarse)) and (min-width: 821px) {
+  :root.is-home .g-bar {
+    transform: translateY(0);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    background: rgba(232, 225, 203, 0.96);
+    transition:
+      transform 480ms var(--ease-out),
+      opacity 480ms ease,
+      visibility 0s linear 0s;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .g-fab, .g-fab__bar, .g-menu { transition-duration: 0.001ms !important; }
 }
