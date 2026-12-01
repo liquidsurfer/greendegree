@@ -21,7 +21,12 @@ import Layout from '../layouts/Layout.astro';
 <section class="sh-note">
   <div class="sh-note__inner gd-rail">
     <span class="gn-eyebrow sh-note__eyebrow">how it gets to you</span>
-    <p class="sh-note__text">Orders go out on Fridays. Collect in Kalk Bay, ask our rider to bring it by bike across Cape Town, or send it by courier.</p>
+    <ul class="sh-note__lines">
+      <li>Orders go out Friday</li>
+      <li>Collection in Kalk Bay</li>
+      <li>Arrange for delivery within Cape Town</li>
+      <li>Courier possible beyond</li>
+    </ul>
   </div>
 </section>
 
@@ -150,7 +155,8 @@ import Layout from '../layouts/Layout.astro';
 }
 .sh-note { background: var(--color-bg-tint); border-top: 1px solid var(--color-rule); padding-block: 64px; }
 .sh-note__inner { display: flex; flex-direction: column; gap: 20px; }
-.sh-note__text { font-size: 17px; color: var(--color-ink-soft); max-width: 52ch; margin: 0; line-height: 1.65; }
+.sh-note__lines { list-style: none; margin: 0; padding: 0; max-width: 52ch; }
+.sh-note__lines li { font-size: 17px; color: var(--color-ink-soft); line-height: 1.65; }
 @media (max-width: 900px) { .sh-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 720px) {
   .sh-hero { padding-block: 96px 48px; }

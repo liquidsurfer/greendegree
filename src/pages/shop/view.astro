@@ -28,13 +28,18 @@ import Layout from '../../layouts/Layout.astro';
 
         <div id="pd-buy">
           <button class="pd-submit" type="button" id="pd-start">buy this piece →</button>
-          <p class="pd-hold">We'll hold it for 15 minutes while you pay. Orders go out on Fridays.</p>
+          <p class="pd-hold">We'll hold it for 15 minutes while you pay. Orders go out Friday.</p>
         </div>
 
         <form class="pd-form" id="pd-checkout" hidden>
           <div id="pd-step-delivery">
             <span class="gn-eyebrow">delivery</span>
-            <p class="pd-friday">Orders go out on Fridays.</p>
+            <ul class="pd-friday">
+              <li>Orders go out Friday</li>
+              <li>Collection in Kalk Bay</li>
+              <li>Arrange for delivery within Cape Town</li>
+              <li>Courier possible beyond</li>
+            </ul>
             <div class="pd-choices" id="pd-choices"></div>
             <div id="pd-bike" hidden>
               <label class="pd-label" for="pd-suburb">Suburb</label>
@@ -235,7 +240,7 @@ import Layout from '../../layouts/Layout.astro';
           showError('');
           document.getElementById('pd-step-delivery').hidden = true;
           document.getElementById('pd-step-details').hidden = false;
-          document.getElementById('pd-detail-summary').textContent = `${quote.label}. ${formatRands(quote.feeCents)}. Orders go out on Fridays.`;
+          document.getElementById('pd-detail-summary').textContent = `${quote.label}. ${formatRands(quote.feeCents)}. Orders go out Friday.`;
           document.getElementById('pd-pay-total').textContent = `Total ${formatRands(product.priceCents + quote.feeCents)}`;
         });
         document.getElementById('pd-back-delivery').addEventListener('click', () => {
@@ -314,6 +319,8 @@ import Layout from '../../layouts/Layout.astro';
   border: 1px solid var(--color-rule);
   font-size: 15px;
 }
+ul.pd-friday { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+ul.pd-friday li { line-height: 1.45; }
 .pd-form { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
 .pd-choices { display: flex; flex-direction: column; gap: 8px; }
 .pd-choice { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--color-rule); padding: 14px; cursor: pointer; }

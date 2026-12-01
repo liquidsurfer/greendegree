@@ -7,6 +7,12 @@ import Layout from '../../layouts/Layout.astro';
     <span class="gn-eyebrow">order</span>
     <h1 class="od__title" id="od-title">Checking the payment…</h1>
     <p class="od__text" id="od-text"></p>
+    <ul class="od__lines">
+      <li>Orders go out Friday</li>
+      <li>Collection in Kalk Bay</li>
+      <li>Arrange for delivery within Cape Town</li>
+      <li>Courier possible beyond</li>
+    </ul>
     <a class="od__link" href="/shop">← back to shop</a>
   </div>
 </Layout>
@@ -33,13 +39,13 @@ import Layout from '../../layouts/Layout.astro';
       const body = await response.json();
       if (signal === 'cancel') {
         title.textContent = 'Payment cancelled.';
-        text.textContent = 'The piece is available again. Orders go out on Fridays.';
+        text.textContent = 'The piece is available again.';
       } else if (signal === 'failure') {
         title.textContent = 'The card payment did not go through.';
         text.textContent = 'The piece is available again. If money left your account, email anne@greendegree.org.';
       } else if (body.paymentStatus === 'succeeded' || body.orderStatus === 'paid') {
         title.textContent = body.orderNumber ? `Paid. ${body.orderNumber}.` : 'Paid.';
-        text.textContent = 'A confirmation will arrive by email. Orders go out on Fridays.';
+        text.textContent = 'A confirmation will arrive by email.';
       } else {
         title.textContent = 'We have not confirmed the payment yet.';
         text.textContent = 'If money left your account, Anne can see the attempt and will follow up. Email anne@greendegree.org with the time you paid.';
@@ -58,6 +64,8 @@ import Layout from '../../layouts/Layout.astro';
   font-size: clamp(2.4rem, 6vw, 4.5rem); line-height: 1; margin: 0; max-width: 16ch;
 }
 .od__text { font-size: 17px; line-height: 1.7; color: var(--color-ink-soft); max-width: 46ch; margin: 0; }
+.od__lines { list-style: none; margin: 0; padding: 0; max-width: 46ch; }
+.od__lines li { font-size: 17px; line-height: 1.7; color: var(--color-ink-soft); }
 .od__link { color: var(--color-ink); text-decoration: none; border-bottom: 1px solid var(--color-ink); width: fit-content; }
 @media (max-width: 720px) { .od { padding-block: 112px 64px; } }
 </style>

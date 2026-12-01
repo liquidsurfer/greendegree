@@ -284,7 +284,7 @@ import '../styles/global.css';
           if (!stops?.length) return '';
           return `<h3 class="ad-group">${esc(label)}</h3>${stops.map((stop) => stopCard(stop, endpoint)).join('')}`;
         }).join('');
-        panels.innerHTML = `<h2 class="ad-h">This Friday</h2><p class="ad-friday">${esc(body.friday)}. Orders go out on Fridays.</p>${html || '<p class="ad-muted">Nothing to take out.</p>'}`;
+        panels.innerHTML = `<h2 class="ad-h">This Friday</h2><p class="ad-friday">${esc(body.friday)}. Orders go out Friday.</p>${html || '<p class="ad-muted">Nothing to take out.</p>'}`;
         if (role === 'owner') {
           panels.querySelector('.ad-friday').insertAdjacentHTML('afterend', '<p class="ad-muted">Mark dispatched when a piece leaves. The maker marks bike drops as delivered.</p><div id="ad-dispatch-extra"></div>');
         }
