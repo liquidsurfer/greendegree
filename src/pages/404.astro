@@ -4,7 +4,7 @@ import Layout from '../layouts/Layout.astro';
 
 <Layout title="Page not found — green°">
   <div class="not-found">
-    <div class="not-found__inner">
+    <div class="not-found__inner gd-rail">
       <div class="not-found__num">404</div>
       <h1 class="not-found__heading">this page doesn't exist<span class="gn-deg">.</span></h1>
       <p class="not-found__body">it may have moved, or the link might be wrong.</p>
@@ -20,14 +20,13 @@ import Layout from '../layouts/Layout.astro';
   .not-found {
     min-height: 100vh;
     display: flex;
-    align-items: center;
+    flex-direction: column;
     justify-content: center;
-    padding: 80px var(--page-pad-mobile);
+    padding-block: 80px;
     background: var(--color-bg);
   }
   .not-found__inner {
-    max-width: 560px;
-    width: 100%;
+    --rail-measure: 560px;
   }
   .not-found__num {
     font-family: var(--font-display);

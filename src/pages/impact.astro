@@ -15,7 +15,7 @@ import imgTangibility from '../assets/images/10-tangibility-flatlay.jpg';
 <section class="hp-hero ip-hero">
   <Image class="hp-hero__img" src={imgHero} alt="children at Capricorn Primary holding up their new green° denim pencil cases" width={1600} format="webp" />
   <div class="hp-hero__overlay" aria-hidden="true"></div>
-  <div class="hp-hero__text">
+  <div class="hp-hero__text gd-rail">
     <div>
       <div class="hp-hero__eyebrow">impact</div>
       <h1 class="hp-hero__title">the impact.</h1>
@@ -25,7 +25,7 @@ import imgTangibility from '../assets/images/10-tangibility-flatlay.jpg';
 
 <!-- SCHOOLS -->
 <section class="hp-schools" id="schools">
-  <div class="hp-schools__inner">
+  <div class="hp-schools__inner gd-rail">
     <div class="hp-schools__head">
       <h2 class="hp-schools__title">3 schools.<br>one community.</h2>
       <p class="hp-schools__sub">Every bag sold helps fund stationery for the pupils in our three schools.</p>
@@ -52,7 +52,7 @@ import imgTangibility from '../assets/images/10-tangibility-flatlay.jpg';
 
 <!-- TANGIBILITY -->
 <section class="hp-tangibility" id="one-set">
-  <div class="hp-tangibility__inner">
+  <div class="hp-tangibility__inner gd-rail">
     <div class="hp-tangibility__text">
       <span class="gn-eyebrow hp-reveal">what "one set" means</span>
       <h3 class="hp-tangibility__title hp-reveal hp-reveal--delay-1">a denim pencil case, one set of grade-appropriate stationery, for the year</h3>
@@ -77,7 +77,7 @@ import imgTangibility from '../assets/images/10-tangibility-flatlay.jpg';
 
 <!-- COUNTERS -->
 <section class="hp-counters" id="counters">
-  <div class="hp-counters__inner">
+  <div class="hp-counters__inner gd-rail">
     <div class="hp-counters__grid">
       <article class="hp-counter">
         <span class="hp-counter__num" data-target="12810" data-duration="2200">0</span>
@@ -113,9 +113,6 @@ import imgTangibility from '../assets/images/10-tangibility-flatlay.jpg';
   padding: 96px 0;
 }
 .hp-schools__inner {
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding-inline: var(--page-pad);
   display: grid;
   gap: 64px;
 }
@@ -176,7 +173,7 @@ import imgTangibility from '../assets/images/10-tangibility-flatlay.jpg';
 }
 @media (max-width: 820px) {
   .hp-schools { padding: 64px 0; }
-  .hp-schools__inner { padding-inline: var(--page-pad-mobile); gap: 40px; }
+  .hp-schools__inner { gap: 40px; }
   .hp-schools__list { grid-template-columns: 1fr; }
   .hp-schools__school {
     border-right: 0;
