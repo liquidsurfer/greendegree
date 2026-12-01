@@ -19,7 +19,7 @@ const formEndpoint = import.meta.env.PUBLIC_FORMSPREE_ENDPOINT;
   description={product.description}
 >
 
-<div class="pd-wrap">
+<div class="pd-wrap gd-rail">
 
   <!-- Back -->
   <nav class="pd-back">
@@ -195,9 +195,7 @@ if (form && form.action !== window.location.href.replace(/#$/, '') + '#' && form
    ============================================================ */
 
 .pd-wrap {
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: 100px var(--page-pad) 96px;
+  padding-block: 100px 96px;
 }
 
 .pd-back {
@@ -510,7 +508,7 @@ if (form && form.action !== window.location.href.replace(/#$/, '') + '#' && form
 
 @media (max-width: 560px) {
   .pd-wrap {
-    padding: 80px var(--page-pad-mobile) 64px;
+    padding-block: 80px 64px;
   }
 }
 </style>

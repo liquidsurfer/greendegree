@@ -6,7 +6,7 @@ import { brand } from '../config/brand.ts';
 <Layout title="coming soon — green°" description="this corner of the green° site is still in the works. say hi in the meantime.">
 
 <main class="cs-stage">
-  <div class="cs-inner">
+  <div class="cs-inner gd-rail">
     <span class="gn-eyebrow cs-eyebrow">green<span class="gn-deg">°</span> · in the works</span>
     <h1 class="cs-title">we're<br>still <em>stitching<br>this one</em> together.</h1>
     <p class="cs-lede">
@@ -27,14 +27,13 @@ import { brand } from '../config/brand.ts';
 .cs-stage {
   min-height: 100vh;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: center;
-  padding: 144px var(--page-pad) 96px;
+  padding-block: 144px 96px;
   background: var(--color-bg);
 }
 .cs-inner {
-  max-width: 720px;
-  width: 100%;
+  --rail-measure: 720px;
 }
 .cs-eyebrow { display: inline-block; margin-bottom: 40px; }
 .cs-title {
@@ -94,7 +93,7 @@ import { brand } from '../config/brand.ts';
 .cs-back:hover { color: var(--color-ink); border-bottom-color: var(--color-ink); }
 
 @media (max-width: 720px) {
-  .cs-stage { padding: 120px var(--page-pad-mobile) 80px; }
+  .cs-stage { padding-block: 120px 80px; }
   .cs-lede { margin-bottom: 36px; }
   .cs-actions { margin-bottom: 48px; }
 }
