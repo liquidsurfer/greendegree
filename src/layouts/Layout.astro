@@ -189,19 +189,10 @@ const organizationSchema = {
         html.classList.contains('menu-open') ? closeMenu() : openMenu();
       });
       menu.querySelectorAll('[data-close]').forEach(function (a) {
-        a.addEventListener('click', function () {
-          if (a.getAttribute('href') === '/') sessionStorage.setItem('gd-skip-intro', '1');
-          closeMenu();
-        });
+        a.addEventListener('click', function () { closeMenu(); });
       });
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && html.classList.contains('menu-open')) closeMenu();
-      });
-
-      /* any brand-logo click sets the skip flag so home lands zoomed in */
-      var brand = document.querySelector('.g-bar__brand');
-      if (brand) brand.addEventListener('click', function () {
-        sessionStorage.setItem('gd-skip-intro', '1');
       });
 
     })();
