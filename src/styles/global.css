@@ -825,6 +825,7 @@ img { display: block; }
 }
 .hp-foot__col { display: flex; flex-direction: column; gap: 18px; }
 .hp-foot__col--nav {
+  justify-self: end;
   align-items: flex-end;
   text-align: right;
   justify-content: flex-start;
@@ -838,6 +839,7 @@ img { display: block; }
   color: var(--color-ink);
   text-decoration: none;
   border: 0;
+  padding: 0;
   position: relative;
   transition: color 200ms;
 }
@@ -871,15 +873,24 @@ img { display: block; }
   color: var(--color-ink-faint);
 }
 .hp-foot__copy { flex: 1; }
-.hp-foot__tos { color: var(--color-ink-faint); border: 0; }
+.hp-foot__tos { color: var(--color-ink-faint); border: 0; padding: 0; }
 .hp-foot__tos:hover { color: var(--color-ink); }
-.hp-foot__tos-row { display: inline-flex; gap: 10px; align-items: baseline; }
-.hp-foot__sep { color: var(--color-ink-faint); }
-@media (max-width: 900px) {
-  .hp-foot__inner { grid-template-columns: 1fr; gap: 40px; padding-bottom: 48px; }
-  .hp-foot__col--nav { align-items: flex-start; text-align: left; }
+.hp-foot__tos-row {
+  display: inline-flex;
+  gap: 10px;
+  align-items: baseline;
+  margin-left: auto;
 }
+.hp-foot__sep { color: var(--color-ink-faint); }
+/* Stack with the desktop nav. Above 820px the donate pill is on the rail,
+   so the link column stays pinned to that same right edge. */
 @media (max-width: 820px) {
+  .hp-foot__inner { grid-template-columns: 1fr; gap: 40px; padding-bottom: 48px; }
+  .hp-foot__col--nav {
+    justify-self: start;
+    align-items: flex-start;
+    text-align: left;
+  }
   .hp-foot {
     padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   }
