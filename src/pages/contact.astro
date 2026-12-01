@@ -4,12 +4,12 @@ import Layout from '../layouts/Layout.astro';
 
 <Layout title="contact — green°" description="Get in touch with green°. Questions about our bags, partnerships, or donations — we'd love to hear from you.">
 
-<header class="ct-hero">
+<header class="ct-hero gd-rail">
   <span class="gn-eyebrow ct-hero__eyebrow">contact</span>
   <h1 class="ct-hero__title">say <em>hello.</em></h1>
 </header>
 
-<main class="ct-body">
+<main class="ct-body gd-rail">
   <div class="ct-intro">
     <p>Whether you're keen to donate, explore a stockist partnership, connect with us for press, or simply say hello — Anne and Cheryl would love to hear from you.</p>
   </div>
@@ -93,9 +93,7 @@ import Layout from '../layouts/Layout.astro';
 <style>
 /* ---- Hero ---- */
 .ct-hero {
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: 144px var(--page-pad) 80px;
+  padding-block: 144px 80px;
 }
 .ct-hero__eyebrow { margin-bottom: 32px; }
 .ct-hero__title {
@@ -110,13 +108,11 @@ import Layout from '../layouts/Layout.astro';
   text-wrap: balance;
 }
 .ct-hero__title em { font-style: italic; color: var(--color-sage-deep); }
-@media (max-width: 720px) { .ct-hero { padding: 96px var(--page-pad-mobile) 48px; } }
+@media (max-width: 720px) { .ct-hero { padding-block: 96px 48px; } }
 
 /* ---- Two-column body ---- */
 .ct-body {
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: 0 var(--page-pad) 120px;
+  padding-bottom: 120px;
   display: grid;
   grid-template-columns: 1fr 1.6fr;
   gap: 80px;
@@ -299,7 +295,7 @@ import Layout from '../layouts/Layout.astro';
 
 /* ---- Responsive ---- */
 @media (max-width: 820px) {
-  .ct-body { grid-template-columns: 1fr; gap: 48px; padding: 0 var(--page-pad-mobile) 80px; }
+  .ct-body { grid-template-columns: 1fr; gap: 48px; padding-bottom: 80px; }
   .ct-intro { position: static; }
 }
 </style>

@@ -14,13 +14,13 @@ const ordered = [...inStock, ...soldOut];
   description="Upcycled bags handcrafted in Cape Town from donated kites, denim and parachutes. 100% of profits supply stationery to primary schools in the Western Cape, South Africa."
 >
 
-<header class="sh-hero">
+<header class="sh-hero gd-rail">
   <span class="gn-eyebrow sh-hero__eyebrow">shop</span>
   <h1 class="sh-hero__title">every purchase<br>equips a child<span class="gn-deg">.</span></h1>
   <p class="sh-hero__sub">Bags handcrafted in Cape Town from donated kites, denim and parachutes.<br>100% of profits go directly to stationery for schools in the Western Cape.</p>
 </header>
 
-<section class="sh-grid-section">
+<section class="sh-grid-section gd-rail">
   {ordered.length === 0 ? (
     <p class="sh-empty">No products available right now — check back soon.</p>
   ) : (
@@ -35,7 +35,7 @@ const ordered = [...inStock, ...soldOut];
 </section>
 
 <section class="sh-note">
-  <div class="sh-note__inner">
+  <div class="sh-note__inner gd-rail">
     <span class="gn-eyebrow sh-note__eyebrow">how it works</span>
     <p class="sh-note__text">
       We sell at our annual open day and by enquiry year-round. To order, hit <strong>enquire</strong> on any product and Anne will be in touch to arrange payment and collection.
@@ -51,9 +51,7 @@ const ordered = [...inStock, ...soldOut];
    ============================================================ */
 
 .sh-hero {
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: 144px var(--page-pad) 80px;
+  padding-block: 144px 80px;
 }
 
 .sh-hero__eyebrow {
@@ -81,9 +79,7 @@ const ordered = [...inStock, ...soldOut];
 /* Grid */
 
 .sh-grid-section {
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: 0 var(--page-pad) 96px;
+  padding-bottom: 96px;
 }
 
 .sh-grid {
@@ -111,12 +107,10 @@ const ordered = [...inStock, ...soldOut];
 .sh-note {
   background: var(--color-bg-tint);
   border-top: 1px solid var(--color-rule);
-  padding: 64px var(--page-pad);
+  padding-block: 64px;
 }
 
 .sh-note__inner {
-  max-width: var(--page-max);
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -140,21 +134,12 @@ const ordered = [...inStock, ...soldOut];
 
 @media (max-width: 720px) {
   .sh-hero {
-    padding: 96px var(--page-pad-mobile) 48px;
-  }
-
-  .sh-grid-section {
-    padding-left: var(--page-pad-mobile);
-    padding-right: var(--page-pad-mobile);
+    padding-block: 96px 48px;
   }
 
   .sh-grid {
     grid-template-columns: 1fr;
   }
 
-  .sh-note {
-    padding-left: var(--page-pad-mobile);
-    padding-right: var(--page-pad-mobile);
-  }
 }
 </style>

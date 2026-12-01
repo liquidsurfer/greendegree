@@ -9,7 +9,7 @@ import imgTwyg from '../assets/images/article-twyg.jpg';
 <Layout title="articles — green°" description="green° in the press — read how South Africa's sustainability and community media covered the story of upcycling, education, and community in the Western Cape.">
 
 <!-- Header -->
-<header class="ar-header">
+<header class="ar-header gd-rail">
   <div>
     <span class="gn-eyebrow ar-header__eyebrow">green° in the world</span>
     <h1 class="ar-header__title">articles.</h1>
@@ -18,7 +18,7 @@ import imgTwyg from '../assets/images/article-twyg.jpg';
 </header>
 
 <!-- Articles -->
-<main class="ar-grid">
+<main class="ar-grid gd-rail">
 
   <a class="ar-article"
      href="https://greeneconomy.media/parachutes-to-purpose-crafting-change-with-creativity/"
@@ -94,9 +94,7 @@ import imgTwyg from '../assets/images/article-twyg.jpg';
 <style>
 /* Header */
 .ar-header {
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: 144px var(--page-pad) 72px;
+  padding-block: 144px 72px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 48px;
@@ -122,14 +120,12 @@ import imgTwyg from '../assets/images/article-twyg.jpg';
   padding-bottom: 8px;
 }
 @media (max-width: 720px) {
-  .ar-header { padding: 96px var(--page-pad-mobile) 48px; grid-template-columns: 1fr; gap: 24px; }
+  .ar-header { padding-block: 96px 48px; grid-template-columns: 1fr; gap: 24px; }
 }
 
 /* Articles grid */
 .ar-grid {
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: 0 var(--page-pad) 120px;
+  padding-bottom: 120px;
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -255,7 +251,7 @@ import imgTwyg from '../assets/images/article-twyg.jpg';
 .ar-article__cta::after { content: "→"; font-size: 14px; }
 
 @media (max-width: 820px) {
-  .ar-grid { padding: 0 var(--page-pad-mobile) 80px; }
+  .ar-grid { padding-bottom: 80px; }
   .ar-article { grid-template-columns: 1fr; gap: 20px; padding: 36px 0; }
   .ar-article__cta { display: none; }
 }

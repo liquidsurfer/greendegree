@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import Rail from '../components/Rail.astro';
 import { routes } from '../config/routes.ts';
 import { brand } from '../config/brand.ts';
 
@@ -59,7 +60,7 @@ const organizationSchema = {
   <body>
 
     <header class="g-bar" aria-label="primary navigation">
-      <div class="g-bar__inner">
+      <Rail class="g-bar__inner">
         <a href="/" class="g-bar__brand" aria-label="green° — home">green<span class="gn-deg">°</span></a>
         <nav class="g-bar__links" aria-label="primary">
           <a href={routes.ourStory} class="g-bar__link">our story</a>
@@ -67,7 +68,7 @@ const organizationSchema = {
           <a href={routes.contact} class="g-bar__link">contact</a>
         </nav>
         <a href={routes.donate} class="g-bar__donate">donate</a>
-      </div>
+      </Rail>
     </header>
 
     {!isDonate && (
@@ -107,7 +108,7 @@ const organizationSchema = {
     <slot />
 
     <footer class="hp-foot" id="foot">
-      <div class="hp-foot__inner">
+      <Rail class="hp-foot__inner">
         <div class="hp-foot__col">
           <div class="hp-foot__brand">green<span class="gn-deg">°</span></div>
           <p class="hp-foot__blurb">made in cape town from upcycled kites, denim, and parachutes. every bag sold funds a filled pencil case for a child at a western cape primary school.</p>
@@ -120,15 +121,15 @@ const organizationSchema = {
           <a href="https://www.instagram.com/greendegree_/" class="hp-foot__press" target="_blank" rel="noopener noreferrer">instagram</a>
           <a href={routes.contact} class="hp-foot__press">contact us</a>
         </div>
-      </div>
-      <div class="hp-foot__legal">
+      </Rail>
+      <Rail class="hp-foot__legal">
         <div class="hp-foot__copy">green<span class="gn-deg">°</span> — cape town — founded december 2019.</div>
         <div class="hp-foot__tos-row">
           <a href="/terms" class="hp-foot__tos">terms</a>
           <span class="hp-foot__sep" aria-hidden="true">·</span>
           <a href="/privacy" class="hp-foot__tos">privacy</a>
         </div>
-      </div>
+      </Rail>
     </footer>
 
     <script is:inline>
