@@ -5,9 +5,8 @@
 # would replace the dashboard settings that already hold YOCO_SECRET_KEY.
 # Keep those secrets in the Cloudflare Pages dashboard.
 #
-# After `npx wrangler d1 create greendegree`, paste the printed id below.
-# Then bind that database in the Pages dashboard (Production and Preview)
-# with the variable name DB. See the README.
+# Database greendegree already exists and migration 0001 is applied.
+# Bind it in the Pages dashboard (Production and Preview) with the variable name DB.
 
 name = "greendegree"
 compatibility_date = "2024-12-01"
@@ -15,4 +14,4 @@ compatibility_date = "2024-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "greendegree"
-database_id = "REPLACE_AFTER_WRANGLER_D1_CREATE"
+database_id = "306d13f8-d214-4b7b-808c-97651e6a317a"
