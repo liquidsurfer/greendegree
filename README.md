@@ -31,8 +31,8 @@ No JS framework. No UI component library. Styling is a custom CSS design system 
 | `/our-story` | `our-story.astro` | Brand narrative and mission |
 | `/articles` | `articles.astro` | Content hub |
 | `/donate` | `donate.astro` | Donation form (Yoco payment integration) |
-| `/shop` | `shop.astro` | Product listing (Airtable) |
-| `/shop/[slug]` | `shop/[slug].astro` | Product detail (statically generated at build) |
+| `/shop` | `_shop.astro` | Product listing (Airtable). Hidden, see `public/_redirects` |
+| `/shop/[slug]` | `_shop/[slug].astro` | Product detail (statically generated at build). Hidden, see `public/_redirects` |
 | `/contact` | `contact.astro` | Contact form |
 | `/coming-soon` | `coming-soon.astro` | Shop placeholder |
 | `/privacy` | `privacy.astro` | Privacy policy |
