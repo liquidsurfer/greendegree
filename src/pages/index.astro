@@ -144,50 +144,53 @@ const heroDeskQuery = '(min-width: 821px)';
 
     </div>
 
-    <div class="hp-diagram-dots" aria-hidden="true">
-      <div class="hp-diagram-dot" data-phase="1"></div>
-      <div class="hp-diagram-dot" data-phase="2"></div>
-      <div class="hp-diagram-dot" data-phase="3"></div>
-    </div>
-
-    <!-- MOBILE SENTENCE -->
-    <div class="hp-diagram-mobile" aria-hidden="false">
-      <div class="hp-mob-sentence-wrap">
-        <div class="hp-mob-kicker">good news</div>
-        <h2 class="hp-mob-sentence-text">
-          <button type="button" class="hp-mob-kw hp-mob-kw--1" id="mob-sustainably" aria-controls="mob-branch-s" aria-expanded="false">donated fabrics</button>
-          <button type="button" class="hp-mob-kw hp-mob-kw--2" id="mob-raise-funds" aria-controls="mob-branch-r" aria-expanded="false">form stationery packs</button>
-          <button type="button" class="hp-mob-kw hp-mob-kw--3" id="mob-education" aria-controls="mob-branch-e" aria-expanded="false">for schools in south africa<span class="gn-deg">.</span></button>
-        </h2>
-      </div>
-      <div class="hp-mob-branch-area">
-        <div class="hp-mob-lede is-active" id="mob-lede">
-          <p class="hp-mob-lede__text"><span class="hp-mob-dateline">cape town —</span> kites, denim and parachutes are upcycled into bags by local artisans, and 100% of the profits buy stationery for children at three western cape primary schools.</p>
-          <div class="hp-mob-hint" id="mob-hint">tap a headline to read on</div>
-        </div>
-        <div class="hp-mob-branch" id="mob-branch-s" aria-hidden="true" inert>
-          <div class="hp-mob-branch-label">donated fabrics</div>
-          <div class="hp-mob-leaf">recycle</div>
-          <div class="hp-mob-leaf">create employment</div>
-          <div class="hp-mob-leaf">up-skill local artisans</div>
-          <div class="hp-mob-leaf">save materials from landfill</div>
-          <div class="hp-mob-leaf">create unique lifestyle products from old fabrics</div>
-          <div class="hp-mob-leaf">create awareness of the ecological crisis</div>
-        </div>
-        <div class="hp-mob-branch" id="mob-branch-r" aria-hidden="true" inert>
-          <div class="hp-mob-branch-label">stationery packs</div>
-          <div class="hp-mob-leaf">sales of bags fund stationery packs</div>
-          <div class="hp-mob-leaf">100% of profits reach the children directly</div>
-        </div>
-        <div class="hp-mob-branch" id="mob-branch-e" aria-hidden="true" inert>
-          <div class="hp-mob-branch-label">schools in south africa</div>
-          <div class="hp-mob-leaf"><span class="hp-mob-stat">3</span>schools receive pencil cases &amp; stationery every year</div>
-          <div class="hp-mob-leaf"><span class="hp-mob-stat">2,500</span>children supported annually</div>
-        </div>
-      </div>
-    </div>
-
   </div>
+
+  <!-- PHONE: GOOD NEWS LOOP
+       Anne's sentence stays whole. Each keyword links to its step on
+       the loop below; the loop runs kites -> bags -> schools and back
+       to the start. Scroll-driven where supported, static otherwise. -->
+  <div class="hp-loop gd-rail">
+    <span class="gn-eyebrow">good news</span>
+    <h2 class="hp-loop__sentence">we <a class="hp-loop__kw hp-loop__kw--1" href="#hp-loop-1">sustainably</a> <a class="hp-loop__kw hp-loop__kw--2" href="#hp-loop-2">raise funds</a> for <a class="hp-loop__kw hp-loop__kw--3" href="#hp-loop-3">education</a> in <span class="hp-loop__where">south africa</span><span class="gn-deg">.</span></h2>
+    <div class="hp-loop__track">
+      <svg class="hp-loop__turn hp-loop__turn--top" viewBox="0 0 24 14" width="24" height="14" aria-hidden="true" focusable="false">
+        <path class="hp-loop__turn-base" d="M1 14A11 11 0 0 1 23 14" />
+        <path class="hp-loop__turn-draw" d="M1 14A11 11 0 0 1 23 14" pathLength="1" />
+      </svg>
+      <span class="hp-loop__rail" aria-hidden="true">
+        <span class="hp-loop__rail-draw"></span>
+        <svg class="hp-loop__arrow" viewBox="0 0 10 6" width="10" height="6" focusable="false">
+          <path d="M1 5.5L5 1.5L9 5.5" />
+        </svg>
+      </span>
+      <svg class="hp-loop__turn hp-loop__turn--bottom" viewBox="0 0 24 14" width="24" height="14" aria-hidden="true" focusable="false">
+        <path class="hp-loop__turn-base" d="M23 0A11 11 0 0 1 1 0" />
+        <path class="hp-loop__turn-draw" d="M23 0A11 11 0 0 1 1 0" pathLength="1" />
+      </svg>
+      <ol class="hp-loop__steps">
+        <li class="hp-loop__step hp-loop__step--1" id="hp-loop-1">
+          <span class="hp-loop__node" aria-hidden="true"></span>
+          <span class="hp-loop__seg" aria-hidden="true"></span>
+          <span class="hp-loop__label">upcycled kites, denim, parachutes</span>
+          <p class="hp-loop__line">saved from landfill, they get a second life.</p>
+        </li>
+        <li class="hp-loop__step hp-loop__step--2" id="hp-loop-2">
+          <span class="hp-loop__node" aria-hidden="true"></span>
+          <span class="hp-loop__seg" aria-hidden="true"></span>
+          <span class="hp-loop__label">bags sold</span>
+          <p class="hp-loop__line">100% of profits reach the children directly.</p>
+        </li>
+        <li class="hp-loop__step hp-loop__step--3" id="hp-loop-3">
+          <span class="hp-loop__node" aria-hidden="true"></span>
+          <span class="hp-loop__seg" aria-hidden="true"></span>
+          <span class="hp-loop__label">stationery for schools</span>
+          <p class="hp-loop__line">children at three western cape primary schools, every year.</p>
+        </li>
+      </ol>
+    </div>
+  </div>
+
 </section>
 
 <!-- LIME UNIT MOMENT -->
@@ -597,225 +600,322 @@ const heroDeskQuery = '(min-width: 821px)';
   opacity: 1;
   transform: translate(0, 0);
 }
-.hp-diagram-dots {
-  position: absolute;
-  bottom: 28px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: none;
-  gap: 10px;
-  align-items: center;
-}
-.hp-diagram-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 999px;
-  background: var(--color-rule);
-  transition: background 240ms, transform 240ms;
-}
-.hp-diagram-dot.is-active {
-  background: var(--color-sage-deep);
-  transform: scale(1.4);
-}
 .hp-word { display: inline-block; }
 .hp-diagram-kw.hp-word { display: inline-block; vertical-align: baseline; }
 
 /* ============================================================
-   SENTENCE — MOBILE
+   GOOD NEWS — PHONE LOOP
+
+   Phones and touch screens. Anne's sentence is always whole and
+   always visible; the three keywords are lime highlighter strokes
+   that link to their step. Below it, the loop: kites -> bags sold ->
+   schools down the inner rail, and back up the outer rail to the
+   start. The outer rail sits on the page rail, so the loop's left
+   edge aligns with the text above.
+
+   The base state is the finished state: every keyword highlighted,
+   every node lit, every line shown, the loop fully drawn. That is
+   what browsers without scroll-driven animations, and anyone who
+   prefers reduced motion, see. The motion below only adds a "from".
+
+   Breakpoint: 860px, not the site's 820px, because the desktop
+   three-column diagram overflows below 861px. Nothing here depends on
+   the 820px menu button, so the two can differ safely. Touch screens
+   of any width get the loop too, since the desktop version needs
+   hover. This query must match the hover gate in the script.
+
+   Geometry: stroke 1.5px. Outer rail centred on x=1, inner rail on
+   x=23 (an 11px turn radius). Nodes are 14px, centred on the inner
+   rail and on the first line of each label (y=8).
    ============================================================ */
-@media (max-width: 860px) {
-  .hp-diagram-sticky {
-    position: relative !important;
-    top: auto !important;
-    height: 100svh !important;
-    overflow: hidden !important;
-    padding: 0 !important;
-    justify-content: flex-start !important;
+.hp-loop { display: none; }
+@media (max-width: 860px), ((hover: none) and (pointer: coarse)) {
+  .hp-diagram-outer {
+    min-height: 0;
+    padding-block: 72px 88px;
   }
-  .hp-diagram-stage { display: none !important; }
-  .hp-diagram-dots { display: flex !important; }
-  .hp-diagram-mobile {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    /* Clears the menu button, which sits over the top-left corner. */
-    padding-top: max(84px, 11svh);
-    box-sizing: border-box;
-  }
-  .hp-mob-sentence-wrap {
-    flex-shrink: 0;
-    padding: 0 var(--page-pad-mobile) 28px;
-    border-bottom: 1px solid var(--color-rule);
-  }
-  /* Newspaper section kicker: label, then a rule to the right edge. */
-  .hp-mob-kicker {
-    font-family: var(--font-ui);
-    font-size: 10px;
-    font-weight: 500;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: var(--color-sage-deep);
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 14px;
-  }
-  .hp-mob-kicker::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--color-sage-deep);
-    opacity: 0.5;
-  }
-  /* The headline is three tappable lines set like a hand-placed
-     headline: left, pushed right, then back in a little. Each line
-     keeps its own width, so the steps read as rhythm, not a grid. */
-  .hp-mob-sentence-text {
+  .hp-diagram-sticky { display: none; }
+  .hp-loop { display: block; }
+
+  .hp-loop__sentence {
     font-family: var(--font-display);
     font-weight: 300;
-    /* Sized so the longest line, "for schools in south africa.", fits
-       on one line from 360px up. */
-    font-size: clamp(1.625rem, 7.6vw, 3rem);
-    line-height: 1.08;
+    font-size: clamp(2rem, 9vw, 3rem);
+    line-height: 1.12;
     letter-spacing: -0.028em;
     color: var(--color-ink);
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+    margin: 20px 0 0;
+    max-width: 14ch;
   }
-  .hp-mob-kw {
-    display: block;
-    width: fit-content;
-    max-width: 100%;
+  .hp-loop__kw {
+    position: relative;
+    z-index: 0;
+    display: inline-block;
     white-space: nowrap;
-    font: inherit;
-    letter-spacing: inherit;
     color: inherit;
-    text-align: left;
-    background-color: transparent;
+    text-decoration: none;
     border: 0;
-    border-radius: 0;
-    margin: 0;
-    /* 6px above and below keeps each line at least 44px tall to tap. */
-    padding: 6px 0 9px;
-    cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    background-image: linear-gradient(
-      to right,
-      var(--color-sage-deep) var(--ul, 0%),
-      rgba(95,107,76,0.22) var(--ul, 0%)
-    );
-    background-size: 100% 2px;
-    background-repeat: no-repeat;
-    background-position: 0 calc(100% - 4px);
-    transition: color 240ms;
   }
-  .hp-mob-kw--1 { margin-left: 0; }
-  .hp-mob-kw--2 { margin-left: auto; margin-top: 2px; }
-  /* Left, right, left: the long last line has no room for an indent. */
-  .hp-mob-kw--3 { margin-left: 0; margin-top: 8px; }
-  .hp-mob-kw.is-kw-active { color: var(--color-sage-deep); }
-  .hp-mob-kw:focus-visible { outline: 2px solid var(--color-sage-deep); outline-offset: 4px; }
-  .hp-mob-hint {
+  /* Highlighter stroke under the lower half of the word. Ink on lime
+     keeps the word readable; lime type on cream would not be. */
+  .hp-loop__kw::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    left: 0;
+    right: 0;
+    bottom: 0.1em;
+    height: 0.4em;
+    background: var(--color-lime);
+    transform-origin: left center;
+  }
+  /* Taller hit area: at least 44px a line. */
+  .hp-loop__kw::after {
+    content: "";
+    position: absolute;
+    inset: -6px -2px;
+  }
+  .hp-loop__kw:focus-visible {
+    outline: 2px solid var(--color-sage-deep);
+    outline-offset: 3px;
+  }
+  /* The where: plain, legible, a quiet underline. */
+  .hp-loop__where {
+    white-space: nowrap;
+    text-decoration-line: underline;
+    text-decoration-color: var(--color-sage);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.16em;
+  }
+
+  .hp-loop__track {
+    position: relative;
+    margin-top: 48px;
+  }
+  .hp-loop__steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .hp-loop__step {
+    position: relative;
+    padding: 0 0 32px 48px;
+    /* A keyword jump lands the step a third of the way down, with the
+       node above it still in view. */
+    scroll-margin-top: 30svh;
+  }
+  .hp-loop__step:last-child { padding-bottom: 8px; }
+
+  /* Inner rail: from this node's centre to the next node's centre.
+     ::before is the faint track, .hp-loop__seg is the drawn line. */
+  .hp-loop__step::before,
+  .hp-loop__seg {
+    content: "";
+    position: absolute;
+    left: 22.25px;
+    top: 8px;
+    bottom: -8px;
+    width: 1.5px;
+  }
+  .hp-loop__step:last-child::before,
+  .hp-loop__step:last-child .hp-loop__seg { bottom: 0; }
+  .hp-loop__step::before { background: var(--color-rule); }
+  .hp-loop__seg {
+    background: var(--color-sage-deep);
+    transform-origin: top center;
+  }
+
+  .hp-loop__node {
+    position: absolute;
+    z-index: 1;
+    left: 16px;
+    top: 1px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1.5px solid var(--color-sage-deep);
+    background: var(--color-bg-tint);
+    box-sizing: border-box;
+  }
+  .hp-loop__node::after {
+    content: "";
+    position: absolute;
+    inset: 1.5px;
+    border-radius: 50%;
+    background: var(--color-lime);
+  }
+
+  .hp-loop__label {
+    display: block;
     font-family: var(--font-ui);
     font-size: 10px;
     font-weight: 500;
+    line-height: 16px;
     letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: var(--color-ink-faint);
-    margin-top: 22px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    transition: opacity 400ms;
+    color: var(--color-sage-deep);
   }
-  .hp-mob-hint::before {
-    content: "";
-    display: inline-block;
-    width: 20px;
-    height: 1px;
-    background: currentColor;
-  }
-  .hp-mob-branch-area {
-    flex: 1;
-    position: relative;
-    overflow: hidden;
-  }
-  .hp-mob-lede,
-  .hp-mob-branch {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-start;
-    padding: clamp(18px, 3.5svh, 28px) var(--page-pad-mobile) var(--page-pad-mobile);
-    opacity: 0;
-    transition: opacity 360ms var(--ease-standard);
-    pointer-events: none;
-  }
-  .hp-mob-lede.is-active,
-  .hp-mob-branch.is-active { opacity: 1; pointer-events: all; }
-  .hp-mob-lede__text {
+  .hp-loop__line {
     font-family: var(--font-ui);
     font-size: 15px;
-    line-height: 1.55;
+    line-height: 1.5;
     color: var(--color-ink-soft);
-    max-width: 36ch;
-    margin: 0;
+    margin: 6px 0 0;
+    max-width: 34ch;
+    text-wrap: pretty;
   }
-  .hp-mob-dateline {
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--color-ink);
+
+  /* Return path: bottom turn, outer rail up, top turn into node one. */
+  .hp-loop__turn {
+    position: absolute;
+    left: 0;
+    overflow: visible;
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
   }
-  .hp-mob-branch-label {
-    font-family: var(--font-ui);
-    font-size: 10px;
-    font-weight: 500;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: var(--color-sage-deep);
-    margin-bottom: 10px;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    gap: 10px;
+  .hp-loop__turn--top { top: -6px; }
+  .hp-loop__turn--bottom { top: 100%; }
+  .hp-loop__turn-base { stroke: var(--color-rule); }
+  .hp-loop__turn-draw {
+    stroke: var(--color-sage-deep);
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
   }
-  .hp-mob-branch-label::before {
-    content: "";
-    display: inline-block;
-    width: 16px;
-    height: 1px;
+  .hp-loop__rail {
+    position: absolute;
+    left: 0.25px;
+    top: 8px;
+    bottom: 0;
+    width: 1.5px;
+    background: var(--color-rule);
+  }
+  .hp-loop__rail-draw {
+    position: absolute;
+    inset: 0;
     background: var(--color-sage-deep);
+    transform-origin: bottom center;
   }
-  .hp-mob-leaf {
-    font-family: var(--font-ui);
-    font-size: 14px;
-    line-height: 1.45;
-    color: var(--color-ink-soft);
-    padding: clamp(7px, 1.3svh, 10px) 0;
-    border-bottom: 1px solid var(--color-rule);
-    width: 100%;
-    text-align: left;
-  }
-  .hp-mob-stat {
-    display: block;
-    font-family: var(--font-display);
-    font-weight: 300;
-    font-size: clamp(2rem, 8vw, 2.75rem);
-    letter-spacing: -0.04em;
-    color: var(--color-ink);
-    line-height: 1;
-    margin-bottom: 4px;
+  /* Points up the outer rail: back to the start. */
+  .hp-loop__arrow {
+    position: absolute;
+    left: -4.25px;
+    top: calc(50% - 3px);
+    overflow: visible;
+    fill: none;
+    stroke: var(--color-sage-deep);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 }
-@media (min-width: 861px) { .hp-diagram-mobile { display: none; } }
+
+/* Scroll-driven reveal. Each step has its own view timeline, shared
+   up to the section with timeline-scope so the keyword in the sentence
+   lights with its node. Step N lights as it rises from the bottom of
+   the screen to about two-thirds up, then draws the line to the next
+   node. After step three, the loop closes back to the start, early
+   enough that the top turn draws clear of the menu button on a 640px
+   screen.
+   Transform, opacity and stroke-dashoffset only. */
+@keyframes hp-loop-swash {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+@keyframes hp-loop-pop {
+  from { transform: scale(0); }
+  to   { transform: scale(1); }
+}
+@keyframes hp-loop-line {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes hp-loop-label {
+  from { opacity: 0.45; }
+  to   { opacity: 1; }
+}
+@keyframes hp-loop-grow {
+  from { transform: scaleY(0); }
+  to   { transform: scaleY(1); }
+}
+@keyframes hp-loop-dash {
+  from { stroke-dashoffset: 1; }
+  to   { stroke-dashoffset: 0; }
+}
+@keyframes hp-loop-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@supports (animation-timeline: view()) and (timeline-scope: none) {
+  @media (max-width: 860px), ((hover: none) and (pointer: coarse)) {
+    @media (prefers-reduced-motion: no-preference) {
+      .hp-loop { timeline-scope: --hp-loop-1, --hp-loop-2, --hp-loop-3; }
+      .hp-loop__step--1 { view-timeline: --hp-loop-1 block; }
+      .hp-loop__step--2 { view-timeline: --hp-loop-2 block; }
+      .hp-loop__step--3 { view-timeline: --hp-loop-3 block; }
+
+      .hp-loop__kw::before,
+      .hp-loop__node::after,
+      .hp-loop__label,
+      .hp-loop__line,
+      .hp-loop__seg,
+      .hp-loop__turn-draw,
+      .hp-loop__rail-draw,
+      .hp-loop__arrow {
+        animation-duration: auto;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+      }
+
+      /* Light: keyword, node, label, line. */
+      .hp-loop__kw::before   { animation-name: hp-loop-swash; }
+      .hp-loop__node::after  { animation-name: hp-loop-pop; }
+      .hp-loop__label        { animation-name: hp-loop-label; }
+      .hp-loop__line         { animation-name: hp-loop-line; }
+      .hp-loop__kw::before,
+      .hp-loop__node::after,
+      .hp-loop__label,
+      .hp-loop__line         { animation-range: entry 100% cover 22%; }
+      .hp-loop__kw--1::before,
+      .hp-loop__step--1 *,
+      .hp-loop__step--1 ::after { animation-timeline: --hp-loop-1; }
+      .hp-loop__kw--2::before,
+      .hp-loop__step--2 *,
+      .hp-loop__step--2 ::after { animation-timeline: --hp-loop-2; }
+      .hp-loop__kw--3::before,
+      .hp-loop__step--3 *,
+      .hp-loop__step--3 ::after { animation-timeline: --hp-loop-3; }
+
+      /* Draw: the line on to the next node. */
+      .hp-loop__seg {
+        animation-name: hp-loop-grow;
+        animation-range: cover 22% cover 30%;
+      }
+
+      /* Close the loop, on step three's timeline. */
+      .hp-loop__turn-draw,
+      .hp-loop__rail-draw,
+      .hp-loop__arrow { animation-timeline: --hp-loop-3; }
+      .hp-loop__turn--bottom .hp-loop__turn-draw {
+        animation-name: hp-loop-dash;
+        animation-range: cover 30% cover 33%;
+      }
+      .hp-loop__rail-draw {
+        animation-name: hp-loop-grow;
+        animation-range: cover 33% cover 41%;
+      }
+      .hp-loop__arrow {
+        animation-name: hp-loop-fade;
+        animation-range: cover 36% cover 40%;
+      }
+      .hp-loop__turn--top .hp-loop__turn-draw {
+        animation-name: hp-loop-dash;
+        animation-range: cover 41% cover 45%;
+      }
+    }
+  }
+}
 
 /* ============================================================
    UNIT LIME — sticky fill (260vh runway, nav-offset text)
@@ -1157,11 +1257,11 @@ const heroDeskQuery = '(min-width: 821px)';
     height: calc(var(--hero-tail) + 18lvh);
     pointer-events: none;
     background: linear-gradient(180deg,
-      rgba(232,225,203,0) 0%,
-      rgba(232,225,203,0.08) 18%,
-      rgba(232,225,203,0.3) 38%,
-      rgba(232,225,203,0.62) 58%,
-      rgba(232,225,203,0.88) 78%,
+      color-mix(in srgb, var(--color-bg) 0%, transparent) 0%,
+      color-mix(in srgb, var(--color-bg) 8%, transparent) 18%,
+      color-mix(in srgb, var(--color-bg) 30%, transparent) 38%,
+      color-mix(in srgb, var(--color-bg) 62%, transparent) 58%,
+      color-mix(in srgb, var(--color-bg) 88%, transparent) 78%,
       var(--color-bg) 100%);
   }
   /* Text keeps clear of the notch and rounded corners in landscape. */
@@ -1613,9 +1713,12 @@ const heroDeskQuery = '(min-width: 821px)';
 
 /* ============================================================
    INTERACTIVE SENTENCE — hover reveals (desktop)
+   Phones and touch screens get the loop instead. The query matches
+   the loop CSS (860px, see there), and is read live so a resize or rotation across it
+   clears any open group.
    ============================================================ */
 (function () {
-  if (!window.matchMedia('(min-width: 861px)').matches) return;
+  var phone = window.matchMedia('(max-width: 860px), ((hover: none) and (pointer: coarse))');
   var hint = document.getElementById('diagram-hint');
   var hoveredKey = null;
   var CONFIGS = [
@@ -1633,62 +1736,22 @@ const heroDeskQuery = '(min-width: 821px)';
     });
     if (hint) hint.classList.toggle('is-hidden', !!hoveredKey);
   }
+  function set(key) {
+    hoveredKey = phone.matches ? null : key;
+    applyState();
+  }
   CONFIGS.forEach(function (cfg) {
     var kw = document.getElementById(cfg.kwId);
     if (!kw) return;
-    kw.addEventListener('mouseenter', function () { hoveredKey = cfg.key; applyState(); });
-    kw.addEventListener('mouseleave', function () { hoveredKey = null; applyState(); });
-    kw.addEventListener('focus',      function () { hoveredKey = cfg.key; applyState(); });
-    kw.addEventListener('blur',       function () { hoveredKey = null; applyState(); });
+    kw.addEventListener('mouseenter', function () { set(cfg.key); });
+    kw.addEventListener('mouseleave', function () { set(null); });
+    kw.addEventListener('focus',      function () { set(cfg.key); });
+    kw.addEventListener('blur',       function () { set(null); });
   });
+  function reset() { set(null); }
+  if (phone.addEventListener) phone.addEventListener('change', reset);
+  else if (phone.addListener) phone.addListener(reset);
   applyState();
-})();
-
-/* ============================================================
-   MOBILE SENTENCE — tap keyword to reveal branch
-   ============================================================ */
-(function () {
-  if (!window.matchMedia('(max-width: 860px)').matches) return;
-  var keywords = [
-    { kwId: 'mob-sustainably', branchId: 'mob-branch-s', dotIdx: 0 },
-    { kwId: 'mob-raise-funds', branchId: 'mob-branch-r', dotIdx: 1 },
-    { kwId: 'mob-education',   branchId: 'mob-branch-e', dotIdx: 2 }
-  ];
-  var dots = document.querySelectorAll('#diagram .hp-diagram-dot');
-  var lede = document.getElementById('mob-lede');
-  var current = -1;
-
-  /* Hidden panels are stacked under the visible one, so they are taken
-     out of the tab order and the accessibility tree, not just faded. */
-  function show(panel, on) {
-    if (!panel) return;
-    panel.classList.toggle('is-active', on);
-    panel.setAttribute('aria-hidden', on ? 'false' : 'true');
-    panel.inert = !on;
-  }
-
-  /* -1 shows the lede. Tapping the open headline again closes it. */
-  function activate(idx) {
-    current = idx;
-    keywords.forEach(function (cfg, i) {
-      var kw = document.getElementById(cfg.kwId);
-      var br = document.getElementById(cfg.branchId);
-      var active = i === idx;
-      if (kw) {
-        kw.classList.toggle('is-kw-active', active);
-        kw.style.setProperty('--ul', active ? '100%' : '0%');
-        kw.setAttribute('aria-expanded', active ? 'true' : 'false');
-      }
-      show(br, active);
-      if (dots[cfg.dotIdx]) dots[cfg.dotIdx].classList.toggle('is-active', active);
-    });
-    show(lede, idx === -1);
-  }
-
-  keywords.forEach(function (cfg, idx) {
-    var kw = document.getElementById(cfg.kwId);
-    if (kw) kw.addEventListener('click', function () { activate(current === idx ? -1 : idx); });
-  });
 })();
 
 /* ============================================================
