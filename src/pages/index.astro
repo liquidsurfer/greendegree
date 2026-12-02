@@ -152,7 +152,7 @@ const heroDeskQuery = '(min-width: 821px)';
        to the start. Scroll-driven where supported, static otherwise. -->
   <div class="hp-loop gd-rail">
     <span class="gn-eyebrow">good news</span>
-    <h2 class="hp-loop__sentence">we <a class="hp-loop__kw hp-loop__kw--1" href="#hp-loop-1">sustainably</a> <a class="hp-loop__kw hp-loop__kw--2" href="#hp-loop-2">raise funds</a> for <a class="hp-loop__kw hp-loop__kw--3" href="#hp-loop-3">education</a> in <span class="hp-loop__where">south africa</span><span class="gn-deg">.</span></h2>
+    <h2 class="hp-loop__sentence">we <span class="hp-loop__kw hp-loop__kw--1">sustainably</span> <span class="hp-loop__kw hp-loop__kw--2">raise funds</span> for <span class="hp-loop__kw hp-loop__kw--3">education</span> in <span class="hp-loop__where">south africa</span><span class="gn-deg">.</span></h2>
     <div class="hp-loop__track">
       <svg class="hp-loop__turn hp-loop__turn--top" viewBox="0 0 24 14" width="24" height="14" aria-hidden="true" focusable="false">
         <path class="hp-loop__turn-base" d="M1 14A11 11 0 0 1 23 14" />
@@ -168,20 +168,20 @@ const heroDeskQuery = '(min-width: 821px)';
         <path class="hp-loop__turn-base" d="M23 0A11 11 0 0 1 1 0" />
         <path class="hp-loop__turn-draw" d="M23 0A11 11 0 0 1 1 0" pathLength="1" />
       </svg>
-      <ol class="hp-loop__steps">
-        <li class="hp-loop__step hp-loop__step--1" id="hp-loop-1">
+      <ol class="hp-loop__steps" role="list">
+        <li class="hp-loop__step hp-loop__step--1">
           <span class="hp-loop__node" aria-hidden="true"></span>
           <span class="hp-loop__seg" aria-hidden="true"></span>
           <span class="hp-loop__label">upcycled kites, denim, parachutes</span>
           <p class="hp-loop__line">saved from landfill, they get a second life.</p>
         </li>
-        <li class="hp-loop__step hp-loop__step--2" id="hp-loop-2">
+        <li class="hp-loop__step hp-loop__step--2">
           <span class="hp-loop__node" aria-hidden="true"></span>
           <span class="hp-loop__seg" aria-hidden="true"></span>
           <span class="hp-loop__label">bags sold</span>
           <p class="hp-loop__line">100% of profits reach the children directly.</p>
         </li>
-        <li class="hp-loop__step hp-loop__step--3" id="hp-loop-3">
+        <li class="hp-loop__step hp-loop__step--3">
           <span class="hp-loop__node" aria-hidden="true"></span>
           <span class="hp-loop__seg" aria-hidden="true"></span>
           <span class="hp-loop__label">stationery for schools</span>
@@ -653,9 +653,6 @@ const heroDeskQuery = '(min-width: 821px)';
     display: inline-block;
     white-space: nowrap;
     color: inherit;
-    text-decoration: none;
-    border: 0;
-    -webkit-tap-highlight-color: transparent;
   }
   /* Highlighter stroke under the lower half of the word. Ink on lime
      keeps the word readable; lime type on cream would not be. */
@@ -669,16 +666,6 @@ const heroDeskQuery = '(min-width: 821px)';
     height: 0.4em;
     background: var(--color-lime);
     transform-origin: left center;
-  }
-  /* Taller hit area: at least 44px a line. */
-  .hp-loop__kw::after {
-    content: "";
-    position: absolute;
-    inset: -6px -2px;
-  }
-  .hp-loop__kw:focus-visible {
-    outline: 2px solid var(--color-sage-deep);
-    outline-offset: 3px;
   }
   /* The where: plain, legible, a quiet underline. */
   .hp-loop__where {
@@ -701,9 +688,6 @@ const heroDeskQuery = '(min-width: 821px)';
   .hp-loop__step {
     position: relative;
     padding: 0 0 32px 48px;
-    /* A keyword jump lands the step a third of the way down, with the
-       node above it still in view. */
-    scroll-margin-top: 30svh;
   }
   .hp-loop__step:last-child { padding-bottom: 8px; }
 
