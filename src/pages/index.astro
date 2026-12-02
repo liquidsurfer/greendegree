@@ -9,7 +9,6 @@ import imgHowCreate   from '../assets/images/how-02-create.jpg';
 import imgHowContrib  from '../assets/images/how-03-contribute.jpg';
 import imgTransition  from '../assets/images/01-kite-cederberg.jpg';
 import imgKiteTrio    from '../assets/images/02b-hero-kite-trio.jpg';
-import imgClassroom   from '../assets/images/classroom-pencil-cases-sepia.jpg';
 
 /* Hero photo. Desktop keeps the one full-size WebP it always had.
    Phones get their own srcset capped at 1200w, so even a 3x phone never
@@ -245,29 +244,64 @@ const heroDeskQuery = '(min-width: 821px)';
   </div>
 </section>
 
-<!-- SEE THE IMPACT -->
-<section class="hp-see" id="see-impact">
+<!-- SEE THE IMPACT
+     The sum, literally: materials in, pencil cases out. Lime panel on the
+     rail, photo bleeding off the right edge (desktop) or the top (phones).
+     Rows rise in on scroll where scroll-driven animation exists; static
+     and fully visible everywhere else. -->
+<section class="hp-see" id="see-impact" aria-labelledby="hp-see-title">
+  <div class="hp-see__media">
+    <Image
+      class="hp-see__img"
+      src={imgHowContrib}
+      alt="children in white school shirts holding green° denim pencil cases up to a blue sky"
+      width={1600}
+      widths={[480, 720, 960, 1280, 1600]}
+      sizes="(max-width: 820px) 100vw, 50vw"
+      format="webp"
+      loading="lazy"
+      decoding="async"
+    />
+  </div>
   <div class="hp-see__inner gd-rail">
-    <span class="gn-eyebrow">the impact</span>
-    <h2 class="hp-see__title">see what it adds up to.</h2>
-    <p class="hp-see__sub">pencil cases delivered, denim upcycled, kites given a second life.</p>
-    <div class="hp-invite__cta-row">
-      <a class="hp-invite__cta" href={routes.impact}>see the impact →</a>
+    <div class="hp-see__text">
+      <span class="gn-eyebrow">the impact</span>
+      <h2 class="hp-see__title" id="hp-see-title">see what it adds up to.</h2>
+      <p class="hp-see__sum">
+        <span class="hp-see__row"><span class="hp-see__term">kites</span> <span class="hp-see__op">+</span></span>
+        <span class="hp-see__row"><span class="hp-see__term">denim</span> <span class="hp-see__op">+</span></span>
+        <span class="hp-see__row"><span class="hp-see__term">parachutes</span> <span class="hp-see__op">=</span></span>
+        <span class="hp-see__row"><span class="hp-see__result">pencil cases</span></span>
+      </p>
+      <p class="hp-see__sub">pencil cases delivered, denim upcycled, kites given a second life.</p>
+      <a class="gd-cta-big" href={routes.impact}>see the impact <span aria-hidden="true">→</span></a>
     </div>
   </div>
 </section>
 
-<!-- INVITE -->
-<section class="hp-invite hp-invite--photo" id="mission">
-  <Image class="hp-invite__bg" src={imgClassroom} alt="children in a classroom holding up green° denim pencil cases" width={1920} format="webp" />
-  <div class="hp-invite__scrim"></div>
+<!-- INVITE
+     No type over photos. The sentence sits huge on solid cream; the
+     photo is a tilted print pinned to the corner with a lime ° sticker. -->
+<section class="hp-invite" id="mission" aria-labelledby="hp-invite-title">
   <div class="hp-invite__inner gd-rail">
-    <span class="gn-eyebrow" style="color:rgba(232,225,203,0.72)">the invitation</span>
-    <blockquote class="hp-invite__quote">
-      we invite everyone to please join us, and become part of the green<span class="gn-deg">°</span> story.
-    </blockquote>
-    <div class="hp-invite__cta-row">
-      <a class="hp-invite__cta" href={routes.donate}>donate</a>
+    <figure class="hp-invite__print">
+      <Image
+        class="hp-invite__img"
+        src={imgHero}
+        alt="smiling children at capricorn primary holding up green° denim pencil cases in their classroom"
+        width={720}
+        widths={[320, 480, 720]}
+        sizes="(max-width: 820px) 60vw, 340px"
+        format="webp"
+        loading="lazy"
+        decoding="async"
+      />
+      <span class="hp-invite__sticker" aria-hidden="true"></span>
+    </figure>
+    <div class="hp-invite__text">
+      <span class="gn-eyebrow">the invitation</span>
+      <h2 class="hp-invite__quote" id="hp-invite-title">we invite everyone to please join us, and become part of the green<span class="gn-deg">°</span> story.</h2>
+      <a class="gd-cta-big" href={routes.donate}>donate</a>
     </div>
   </div>
 </section>
@@ -1050,61 +1084,302 @@ const heroDeskQuery = '(min-width: 821px)';
 }
 
 /* ============================================================
-   SEE THE IMPACT — closing bridge to /impact
+   CLOSING CTA — one big, thumb-sized button for both closing
+   sections. Square corners like the rest of the site. Ink on lime
+   and ink on cream both pass AA comfortably (9:1 and 13:1).
+   ============================================================ */
+.gd-cta-big {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  min-height: 60px;
+  padding: 0 36px;
+  font-family: var(--font-ui);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  color: var(--color-bg);
+  background: var(--color-ink);
+  border: 2px solid var(--color-ink);
+  transition: background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+}
+.gd-cta-big span { display: inline-block; transition: transform var(--dur-base) var(--ease-out); }
+.gd-cta-big:hover span { transform: translateX(4px); }
+.gd-cta-big:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 4px; }
+@media (max-width: 820px) {
+  .gd-cta-big { width: 100%; min-height: 64px; }
+}
 
-   Grounded in --color-lime: the unit-lime fill above resolves to a
-   full lime viewport at the end of its runway, so this band reads as
-   that fill having completed. Sits between the shop teaser and the
-   full-bleed invite photo, giving the page a flat-colour beat before
-   the last image. The press bar follows the invite, above the footer.
+/* ============================================================
+   SEE THE IMPACT — the sum, literally
+
+   kites + denim + parachutes = pencil cases, set big on lime. The
+   lime ground carries over from the unit-lime fill earlier on the
+   page. Desktop: text on the rail's left half, photo bleeding off
+   the right edge, full height. Phones: photo bleeds edge to edge on
+   top, the lime panel follows. No type ever sits on the photo.
    ============================================================ */
 .hp-see {
+  position: relative;
   background: var(--color-lime);
+  overflow-x: clip;
   min-height: 100vh;
   min-height: 100svh;
   display: flex;
   align-items: center;
-  padding-block: 64px;
+  padding-block: 96px;
+}
+.hp-see__media {
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  width: 50%;
+  background: var(--photo);
+}
+.hp-see__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 58% 50%;
 }
 .hp-see__inner {
   display: grid;
-  gap: 28px;
-  justify-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 64px;
 }
-/* The eyebrow's sage-deep would sit green-on-green here; ink instead.
-   The rule is a ::after with its own background, so it needs the pair. */
+.hp-see__text {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+/* Sage-deep would sit green-on-green here; ink instead. The rule is
+   an ::after with its own background, so it needs the pair. */
 .hp-see .gn-eyebrow { color: var(--color-ink); }
 .hp-see .gn-eyebrow::after { background: var(--color-ink); }
 .hp-see__title {
   font-family: var(--font-display);
   font-weight: 300;
-  font-size: clamp(2rem, 4.5vw, 4rem);
-  line-height: 1.05;
-  letter-spacing: -0.028em;
+  font-size: clamp(1.5rem, 2.4vw, 2.125rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
   color: var(--color-ink);
-  margin: 0;
+  margin: 20px 0 0 calc(-1 * var(--optical-lsb-display));
+}
+.hp-see__sum {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(3rem, 7vw, 5.25rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  color: var(--color-ink);
+  margin: 32px 0 0 calc(-1 * var(--optical-lsb-display));
+}
+.hp-see__row { display: block; }
+.hp-see__term { display: inline-block; }
+/* Operators: chunky ink tokens with a lime glyph. */
+.hp-see__op {
+  display: inline-grid;
+  place-items: center;
+  width: 1.3em;
+  height: 1.3em;
+  font-family: var(--font-ui);
+  font-size: 0.56em;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--color-lime);
+  background: var(--color-ink);
+  border-radius: 50%;
+  vertical-align: 0.12em;
+}
+/* The answer gets stamped: cream on an ink block, a touch off-square. */
+.hp-see__result {
+  display: inline-block;
+  margin-top: 0.14em;
+  padding: 0.02em 0.2em 0.1em;
+  color: var(--color-bg);
+  background: var(--color-ink);
+  rotate: -2deg;
 }
 .hp-see__sub {
   font-family: var(--font-ui);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.6;
   color: var(--color-ink-soft);
-  margin: 0;
-  max-width: 48ch;
+  margin: 32px 0 0;
+  max-width: 40ch;
 }
-/* Re-ground the shared button for lime, the same way .hp-invite--photo
-   re-grounds it for the photo scrim. Sage-deep on lime would be muddy. */
-.hp-see .hp-invite__cta {
-  background: var(--color-ink);
-  border-color: var(--color-ink);
-  color: var(--color-bg);
+.hp-see .gd-cta-big { margin-top: 36px; }
+.hp-see .gd-cta-big:hover { background: var(--color-bg); color: var(--color-ink); }
+
+@media (max-width: 820px) {
+  .hp-see {
+    display: block;
+    min-height: 0;
+    padding-block: 0 72px;
+  }
+  .hp-see__media {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    max-height: 72svh;
+  }
+  .hp-see__img { object-position: 56% 50%; }
+  .hp-see__inner { display: block; padding-top: 44px; }
+  /* Sized so "parachutes =" nearly fills the rail at every phone width
+     without wrapping (measured at 360, 390 and 430). */
+  .hp-see__sum { font-size: clamp(2.75rem, 16vw, 5rem); margin-top: 28px; }
+  .hp-see__sub { margin-top: 28px; }
+  .hp-see .gd-cta-big { margin-top: 32px; }
 }
-.hp-see .hp-invite__cta:hover {
-  background: transparent;
+
+/* ============================================================
+   INVITE — the sentence, huge, on solid cream
+
+   Nothing is set over a photo. The photo is a tilted print with a
+   lime ° sticker on its corner; the type gets the clean ground.
+   ============================================================ */
+.hp-invite {
+  background: var(--color-bg);
+  padding-block: 128px 136px;
+  overflow-x: clip;
+}
+.hp-invite__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 72px;
+  align-items: center;
+}
+.hp-invite__text {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.hp-invite__quote {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(3rem, 5.4vw, 5.25rem);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
   color: var(--color-ink);
+  margin: 24px 0 0 calc(-1 * var(--optical-lsb-display));
+  max-width: 16ch;
+  text-wrap: balance;
 }
-@media (max-width: 720px) {
-  .hp-see { padding-block: 48px; }
+.hp-invite .gd-cta-big { margin-top: 44px; }
+.hp-invite .gd-cta-big:hover { background: var(--color-lime); color: var(--color-ink); }
+
+/* The print. Off-white border, deeper bottom lip, soft drop shadow. */
+.hp-invite__print {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  width: clamp(240px, 26vw, 340px);
+  margin: 0;
+  padding: 12px 12px 52px;
+  background: #fdfbf5;
+  box-shadow: 0 1px 2px rgba(26, 26, 23, 0.12), 0 22px 44px -14px rgba(26, 26, 23, 0.38);
+  rotate: 4deg;
+}
+.hp-invite__img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: 50% 62%;
+  background: var(--photo);
+}
+.hp-invite__sticker {
+  position: absolute;
+  top: -28px;
+  left: -28px;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: var(--color-lime);
+  box-shadow: 0 6px 14px -6px rgba(26, 26, 23, 0.45);
+  rotate: -14deg;
+}
+/* The degree ring, drawn rather than typeset so it stays crisp and
+   sits where a ° sits: high and a little left of centre. */
+.hp-invite__sticker::before {
+  content: "";
+  width: 28%;
+  height: 28%;
+  border: 3px solid var(--color-ink);
+  border-radius: 50%;
+  translate: 0 -30%;
+}
+
+@media (max-width: 820px) {
+  .hp-invite { padding-block: 72px 88px; }
+  .hp-invite__inner { grid-template-columns: minmax(0, 1fr); row-gap: 48px; }
+  .hp-invite__print {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: end;
+    width: min(60%, 280px);
+    margin-right: 8px;
+    padding: 10px 10px 40px;
+  }
+  .hp-invite__sticker { top: -22px; left: -22px; width: 62px; height: 62px; }
+  .hp-invite__sticker::before { border-width: 2.5px; }
+  .hp-invite__text { grid-row: 2; }
+  .hp-invite__quote { font-size: clamp(2.5rem, 11vw, 4rem); margin-top: 20px; }
+  .hp-invite .gd-cta-big { margin-top: 36px; }
+}
+
+/* Scroll-driven entrances. Compositor-only (transform and opacity),
+   no script. Browsers without view timelines, and anyone who asks for
+   reduced motion, get the static layout above, fully visible. */
+@keyframes hp-see-rise {
+  from { opacity: 0; transform: translateY(0.45em); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes hp-see-pop {
+  0%   { opacity: 0; transform: scale(0) rotate(-120deg); }
+  70%  { opacity: 1; transform: scale(1.18) rotate(10deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes hp-see-stamp {
+  0%   { opacity: 0; transform: scale(1.3); }
+  65%  { opacity: 1; transform: scale(0.95); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes hp-invite-drop {
+  from { opacity: 0; transform: translateY(56px) rotate(8deg); }
+  to   { opacity: 1; transform: none; }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hp-see__row { view-timeline: --hp-see-row block; }
+    .hp-invite__inner { view-timeline: --hp-invite block; }
+    .hp-see__term,
+    .hp-see__op,
+    .hp-see__result,
+    .hp-invite__print,
+    .hp-invite__sticker {
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+    }
+    .hp-see__term,
+    .hp-see__op,
+    .hp-see__result { animation-timeline: --hp-see-row; }
+    .hp-see__term   { animation-name: hp-see-rise;  animation-range: cover 0% cover 20%; }
+    .hp-see__op     { animation-name: hp-see-pop;   animation-range: cover 6% cover 26%; }
+    .hp-see__result { animation-name: hp-see-stamp; animation-range: cover 4% cover 26%; }
+    .hp-invite__print,
+    .hp-invite__sticker { animation-timeline: --hp-invite; }
+    .hp-invite__print   { animation-name: hp-invite-drop; animation-range: cover 0% cover 30%; }
+    .hp-invite__sticker { animation-name: hp-see-pop;     animation-range: cover 18% cover 36%; }
+  }
 }
 
 /* ============================================================
