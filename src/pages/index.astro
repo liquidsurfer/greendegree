@@ -998,9 +998,14 @@ const heroPreload = await getImage({ src: imgHero, format: 'webp', width: 1920 }
   .hp-hero-outer .hp-hero {
     position: relative;
     top: auto;
+    /* 100lvh fills the large viewport, so the photo runs behind the
+       Safari toolbar and the home-indicator strip. 100svh stopped at
+       the toolbar and let the next section peek through underneath it.
+       100vh is the fallback. Do not use 100dvh: that jumps when the
+       URL bar shows or hides. */
     height: 100vh;
-    height: 100svh;
-    min-height: 0;
+    height: 100lvh;
+    min-height: 100lvh;
     max-height: none;
   }
   .hp-hero-outer .hp-hero__img { transform: none; }

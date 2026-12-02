@@ -280,6 +280,14 @@ img { display: block; }
     color: var(--color-ink);
     border-color: rgba(26, 26, 23, 0.22);
   }
+  /* The donate pill is on the photo from the first paint, sitting
+     above the toolbar. The headline is lifted clear of it. */
+  :root.is-home .g-fab--donate {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -427,8 +435,25 @@ img { display: block; }
 }
 @media (max-width: 720px) {
   .hp-hero { height: 88vh; min-height: 520px; }
+  /* The homepage hero is full screen. This beats the 88vh rule above,
+     which would otherwise leave a strip of the next section showing. */
+  .hp-hero-outer .hp-hero {
+    height: 100vh;
+    height: 100lvh;
+    min-height: 100lvh;
+    max-height: none;
+  }
   .hp-hero__text { flex-direction: column; align-items: flex-start; gap: 12px; bottom: 120px; }
   .hp-hero__scroll-cue { align-self: flex-end; }
+}
+/* Homepage phones: the text block, including the caption and the
+   scroll cue, sits above the donate pill. 100lvh - 100svh is the
+   stable toolbar band, so the gap holds when the bar is showing and
+   does not jump when it hides. */
+@media (max-width: 820px) {
+  .hp-hero-outer .hp-hero__text {
+    bottom: calc(148px + 100lvh - 100svh + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 /* ---- How ---- */
