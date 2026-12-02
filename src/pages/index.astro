@@ -1228,8 +1228,7 @@ const heroDeskQuery = '(min-width: 821px)';
   }
   .hp-see__img { object-position: 56% 50%; }
   .hp-see__inner { display: block; padding-top: 44px; }
-  /* Sized so "parachutes =" nearly fills the rail at every phone width
-     without wrapping (measured at 360, 390 and 430). */
+  /* Sized so "parachutes =" stays on one line within the phone rail. */
   .hp-see__sum { font-size: clamp(2.75rem, 16vw, 5rem); margin-top: 28px; }
   .hp-see__sub { margin-top: 28px; }
   .hp-see .gd-cta-big { margin-top: 32px; }
@@ -1270,6 +1269,9 @@ const heroDeskQuery = '(min-width: 821px)';
   max-width: 16ch;
   text-wrap: balance;
 }
+/* Lime on cream is ~1.4:1, too faint at this size; sage-deep keeps the
+   brand green and passes. The lime ° lives on the sticker instead. */
+.hp-invite__quote .gn-deg { color: var(--color-sage-deep); }
 .hp-invite .gd-cta-big { margin-top: 44px; }
 .hp-invite .gd-cta-big:hover { background: var(--color-lime); color: var(--color-ink); }
 
@@ -2085,4 +2087,21 @@ const heroDeskQuery = '(min-width: 821px)';
   update();
 })();
 
+</script>
+
+<!-- The floating donate pill steps aside while the two closing sections
+     are on screen: they carry their own big buttons, and the pill would
+     sit on top of them. IntersectionObserver only, no scroll handler. -->
+<script is:inline>
+(function () {
+  if (!('IntersectionObserver' in window)) return;
+  var root = document.documentElement;
+  var targets = ['see-impact', 'mission'].map(function (id) { return document.getElementById(id); }).filter(Boolean);
+  var visible = new Set();
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { e.isIntersecting ? visible.add(e.target) : visible.delete(e.target); });
+    root.classList.toggle('fab-tuck', visible.size > 0);
+  });
+  targets.forEach(function (t) { io.observe(t); });
+})();
 </script>
