@@ -17,3 +17,9 @@ export async function onRequestGet(context) {
   }
   return new Response(renderSummaryPage({ summary, email }), { status: 200, headers: HTML });
 }
+
+/** Pages only routes HEAD to an onRequestHead export; same headers, no body. */
+export async function onRequestHead(context) {
+  const response = await onRequestGet(context);
+  return new Response(null, { status: response.status, headers: response.headers });
+}

@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { before, beforeEach, describe, it } from 'node:test';
 import { onRequest as middleware } from '../functions/admin/payments/_middleware.js';
-import { onRequestGet as page } from '../functions/admin/payments/index.js';
-import { onRequestGet as exportCsv } from '../functions/admin/payments/export.js';
+import { onRequestGet as page, onRequestHead as pageHead } from '../functions/admin/payments/index.js';
+import { onRequestGet as exportCsv, onRequestHead as exportHead } from '../functions/admin/payments/export.js';
+import { resetAccessKeyCache, teamIssuer, verifyAccessJwt } from '../lib/cf-access.js';
 import {
-  adminAccess,
+  allowedEmailDomain,
   csvCell,
+  emailInDomain,
   escapeHtml,
   formatDateTime,
   formatMonth,
@@ -13,20 +15,200 @@ import {
   toCsv,
 } from '../lib/payment-admin.js';
 
-const EMAIL_HEADER = 'Cf-Access-Authenticated-User-Email';
+const TEAM = 'greendegree-test';
+const ISSUER = `https://${TEAM}.cloudflareaccess.com`;
+const CERTS_URL = `${ISSUER}/cdn-cgi/access/certs`;
+const AUD = 'aud-tag-123';
+const ACCESS_ENV = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD };
+const RSA = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
 
-function req(headers = {}, method = 'GET') {
-  return new Request('https://greendegree.org/admin/payments', { method, headers });
+let signingKey;
+let otherKey;
+let certFetches;
+
+const b64url = (bytes) => Buffer.from(bytes).toString('base64url');
+const b64json = (value) => b64url(Buffer.from(JSON.stringify(value)));
+
+async function sign(claims = {}, { key = signingKey, header = {} } = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64json({ alg: 'RS256', kid: 'k1', typ: 'JWT', ...header });
+  const body = b64json({ iss: ISSUER, aud: [AUD], email: 'anne@greendegree.org', iat: now, nbf: now, exp: now + 300, ...claims });
+  const signature = await crypto.subtle.sign(RSA, key, new TextEncoder().encode(`${head}.${body}`));
+  return `${head}.${body}.${b64url(new Uint8Array(signature))}`;
 }
 
-/** Minimal D1 stand-in. Records SQL, returns canned results in order of prepare(). */
+function req({ path = '/admin/payments', method = 'GET', headers = {} } = {}) {
+  return new Request(`https://greendegree.org${path}`, { method, headers });
+}
+
+/** Middleware then handler, the way Pages chains them. */
+async function run(handler, { env = ACCESS_ENV, ...request } = {}) {
+  const context = { request: req(request), env, data: {} };
+  let reached = false;
+  context.next = async () => { reached = true; return handler(context); };
+  const response = await middleware(context);
+  return { response, reached, context };
+}
+
+const ok = async () => new Response('ok');
+
+before(async () => {
+  const pair = await crypto.subtle.generateKey(RSA, true, ['sign', 'verify']);
+  signingKey = pair.privateKey;
+  otherKey = (await crypto.subtle.generateKey(RSA, true, ['sign', 'verify'])).privateKey;
+  const jwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
+  globalThis.fetch = async (url) => {
+    certFetches.push(String(url));
+    if (String(url) !== CERTS_URL) return new Response('nope', { status: 404 });
+    return Response.json({ keys: [{ kty: 'RSA', n: jwk.n, e: jwk.e, kid: 'k1', alg: 'RS256', use: 'sig' }] });
+  };
+});
+
+beforeEach(() => {
+  certFetches = [];
+  resetAccessKeyCache();
+});
+
+describe('admin access: Cloudflare Access JWT', () => {
+  it('lets a valid token for a greendegree.org email through', async () => {
+    const { response, reached, context } = await run(ok, { headers: { 'Cf-Access-Jwt-Assertion': await sign({ email: 'Cheryl@GreenDegree.org' }) } });
+    assert.equal(response.status, 200);
+    assert.equal(reached, true);
+    assert.equal(context.data.adminEmail, 'cheryl@greendegree.org');
+    assert.deepEqual(certFetches, [CERTS_URL]);
+  });
+
+  it('refuses a forged email header with no JWT', async () => {
+    const { response, reached } = await run(ok, { headers: { 'Cf-Access-Authenticated-User-Email': 'anne@greendegree.org' } });
+    assert.equal(response.status, 403);
+    assert.equal(reached, false);
+    assert.match(response.headers.get('X-Robots-Tag'), /noindex/);
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+  });
+
+  it('fails closed when ACCESS_TEAM_DOMAIN or ACCESS_AUD is missing', async () => {
+    const token = await sign();
+    for (const env of [{}, { ACCESS_AUD: AUD }, { ACCESS_TEAM_DOMAIN: TEAM }, { ...ACCESS_ENV, ACCESS_AUD: '  ' }, { ...ACCESS_ENV, ACCESS_TEAM_DOMAIN: 'evil.example' }]) {
+      const { response, reached } = await run(ok, { env, headers: { 'Cf-Access-Jwt-Assertion': token } });
+      assert.equal(response.status, 403, JSON.stringify(env));
+      assert.equal(reached, false);
+    }
+  });
+
+  it('refuses a bad aud, wrong iss, expired or not-yet-valid token', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const cases = {
+      aud: await sign({ aud: ['someone-else'] }),
+      iss: await sign({ iss: 'https://other.cloudflareaccess.com' }),
+      expired: await sign({ exp: now - 120, nbf: now - 600 }),
+      noExp: await sign({ exp: undefined }),
+      nbf: await sign({ nbf: now + 600, exp: now + 900 }),
+    };
+    for (const [name, token] of Object.entries(cases)) {
+      const { response, reached } = await run(ok, { headers: { 'Cf-Access-Jwt-Assertion': token } });
+      assert.equal(response.status, 403, name);
+      assert.equal(reached, false, name);
+    }
+  });
+
+  it('refuses a token signed by another key, a tampered payload, or a non-RS256 alg', async () => {
+    const good = await sign();
+    const [head, , sig] = good.split('.');
+    const tampered = `${head}.${b64json({ iss: ISSUER, aud: [AUD], email: 'anne@greendegree.org', exp: 9999999999 })}.${sig}`;
+    const none = `${b64json({ alg: 'none', kid: 'k1' })}.${good.split('.')[1]}.`;
+    const hs = `${b64json({ alg: 'HS256', kid: 'k1' })}.${good.split('.')[1]}.${sig}`;
+    for (const [name, token] of Object.entries({ other: await sign({}, { key: otherKey }), tampered, none, hs, junk: 'a.b.c' })) {
+      const { response } = await run(ok, { headers: { 'Cf-Access-Jwt-Assertion': token } });
+      assert.equal(response.status, 403, name);
+    }
+  });
+
+  it('refuses emails outside the exact domain, and tokens with no email', async () => {
+    for (const email of ['x@evil.com', 'anne@greendegree.org.evil.com', 'anne@sub.greendegree.org', 'anne@greendegree.org@evil.com', 'anne@xgreendegree.org', undefined]) {
+      const { response, reached } = await run(ok, { headers: { 'Cf-Access-Jwt-Assertion': await sign({ email }) } });
+      assert.equal(response.status, 403, String(email));
+      assert.equal(reached, false);
+    }
+  });
+
+  it('uses ADMIN_EMAIL_DOMAIN when set, and denies everyone when it is malformed', async () => {
+    const env = { ...ACCESS_ENV, ADMIN_EMAIL_DOMAIN: ' @Example.ORG ' };
+    assert.equal((await run(ok, { env, headers: { 'Cf-Access-Jwt-Assertion': await sign({ email: 'a@example.org' }) } })).response.status, 200);
+    assert.equal((await run(ok, { env, headers: { 'Cf-Access-Jwt-Assertion': await sign() } })).response.status, 403);
+    const bad = { ...ACCESS_ENV, ADMIN_EMAIL_DOMAIN: 'not a domain' };
+    assert.equal((await run(ok, { env: bad, headers: { 'Cf-Access-Jwt-Assertion': await sign() } })).response.status, 403);
+  });
+
+  it('matches domains exactly and normalises the team domain', () => {
+    assert.equal(allowedEmailDomain({}), 'greendegree.org');
+    assert.equal(emailInDomain('A@GREENDEGREE.ORG', 'greendegree.org'), true);
+    assert.equal(emailInDomain('a@greendegree.org.evil.com', 'greendegree.org'), false);
+    assert.equal(emailInDomain('@greendegree.org', 'greendegree.org'), false);
+    assert.equal(teamIssuer('greendegree'), 'https://greendegree.cloudflareaccess.com');
+    assert.equal(teamIssuer('https://GreenDegree.cloudflareaccess.com/'), 'https://greendegree.cloudflareaccess.com');
+    assert.equal(teamIssuer('greendegree.cloudflareaccess.com.evil.com'), null);
+    assert.equal(teamIssuer(''), null);
+  });
+
+  it('caches keys and rate-limits refetches for unknown kids', async () => {
+    const token = await sign();
+    await verifyAccessJwt(token, { issuer: ISSUER, audience: AUD });
+    await verifyAccessJwt(token, { issuer: ISSUER, audience: AUD });
+    assert.equal(certFetches.length, 1);
+    const unknown = await sign({}, { header: { kid: 'k-unknown' } });
+    assert.equal((await verifyAccessJwt(unknown, { issuer: ISSUER, audience: AUD })).reason, 'unknown_key');
+    assert.equal(certFetches.length, 1);
+    // After the minute, an unknown kid may refetch once (key rotation).
+    await verifyAccessJwt(unknown, { issuer: ISSUER, audience: AUD, now: Date.now() + 61_000 });
+    assert.equal(certFetches.length, 2);
+  });
+});
+
+describe('admin routes', () => {
+  it('rejects writes even with a valid token', async () => {
+    const { response } = await run(ok, { method: 'POST', headers: { 'Cf-Access-Jwt-Assertion': await sign() } });
+    assert.equal(response.status, 405);
+  });
+
+  it('answers HEAD with headers and no body, and refuses HEAD without a token', async () => {
+    const allowed = await run(pageHead, { method: 'HEAD', env: { ...ACCESS_ENV, DB: emptyDb() }, headers: { 'Cf-Access-Jwt-Assertion': await sign() } });
+    assert.equal(allowed.response.status, 200);
+    assert.match(allowed.response.headers.get('Content-Type'), /text\/html/);
+    assert.match(allowed.response.headers.get('X-Robots-Tag'), /noindex/);
+    assert.equal(await allowed.response.text(), '');
+    const denied = await run(pageHead, { method: 'HEAD' });
+    assert.equal(denied.response.status, 403);
+    assert.equal(denied.reached, false);
+    assert.equal(await denied.response.text(), '');
+    const csvHead = await run(exportHead, { method: 'HEAD', path: '/admin/payments/export', env: { ...ACCESS_ENV, DB: emptyDb() }, headers: { 'Cf-Access-Jwt-Assertion': await sign() } });
+    assert.match(csvHead.response.headers.get('Content-Type'), /text\/csv/);
+    assert.equal(await csvHead.response.text(), '');
+  });
+
+  it('guards the trailing-slash path the same way', async () => {
+    assert.equal((await run(ok, { path: '/admin/payments/' })).response.status, 403);
+    assert.equal((await run(ok, { path: '/admin/payments/', headers: { 'Cf-Access-Jwt-Assertion': await sign() } })).response.status, 200);
+  });
+
+  it('guards the export route', async () => {
+    const denied = await run(exportCsv, { path: '/admin/payments/export', env: { ...ACCESS_ENV, DB: emptyDb() }, headers: { 'Cf-Access-Authenticated-User-Email': 'anne@greendegree.org' } });
+    assert.equal(denied.response.status, 403);
+    assert.equal(denied.reached, false);
+    const allowed = await run(exportCsv, { path: '/admin/payments/export', env: { ...ACCESS_ENV, DB: emptyDb() }, headers: { 'Cf-Access-Jwt-Assertion': await sign() } });
+    assert.equal(allowed.response.status, 200);
+    assert.match(allowed.response.headers.get('Content-Disposition'), /attachment/);
+    assert.match(allowed.response.headers.get('X-Robots-Tag'), /noindex/);
+  });
+});
+
+/** Minimal D1 stand-in. Records SQL, returns canned results by SQL substring. */
 function fakeDb(resultsByMatch) {
   const calls = [];
   const resultFor = (sql) => {
     for (const [needle, results] of resultsByMatch) if (sql.includes(needle)) return { results };
     return { results: [] };
   };
-  const db = {
+  return {
     calls,
     prepare(sql) {
       const stmt = {
@@ -40,51 +222,11 @@ function fakeDb(resultsByMatch) {
     },
     async batch(stmts) { return stmts.map((stmt) => resultFor(stmt.sql)); },
   };
-  return db;
 }
 
-describe('admin access', () => {
-  it('refuses when the Access header is missing or blank', () => {
-    assert.equal(adminAccess(req(), {}).ok, false);
-    assert.equal(adminAccess(req({ [EMAIL_HEADER]: '  ' }), {}).ok, false);
-    assert.equal(adminAccess(req({ [EMAIL_HEADER]: 'not-an-email' }), {}).ok, false);
-  });
-
-  it('accepts any Access identity when ADMIN_EMAILS is unset', () => {
-    const result = adminAccess(req({ [EMAIL_HEADER]: 'Someone@Example.org' }), {});
-    assert.deepEqual(result, { ok: true, email: 'someone@example.org' });
-  });
-
-  it('applies ADMIN_EMAILS case-insensitively and fails closed when it lists no one', () => {
-    const env = { ADMIN_EMAILS: ' a@example.org, B@example.org ' };
-    assert.equal(adminAccess(req({ [EMAIL_HEADER]: 'b@example.org' }), env).ok, true);
-    assert.equal(adminAccess(req({ [EMAIL_HEADER]: 'c@example.org' }), env).ok, false);
-    assert.equal(adminAccess(req({ [EMAIL_HEADER]: 'a@example.org' }), { ADMIN_EMAILS: ' , ' }).ok, false);
-  });
-
-  it('middleware returns 403 with noindex headers and never calls the page', async () => {
-    let reached = false;
-    const res = await middleware({ request: req(), env: {}, data: {}, next: async () => { reached = true; return new Response('x'); } });
-    assert.equal(res.status, 403);
-    assert.equal(reached, false);
-    assert.match(res.headers.get('X-Robots-Tag'), /noindex/);
-    assert.equal(res.headers.get('Cache-Control'), 'private, no-store');
-  });
-
-  it('middleware rejects writes even with an identity', async () => {
-    const res = await middleware({ request: req({ [EMAIL_HEADER]: 'a@example.org' }, 'POST'), env: {}, data: {}, next: async () => new Response('x') });
-    assert.equal(res.status, 405);
-  });
-
-  it('middleware passes the email through and adds headers', async () => {
-    const context = { request: req({ [EMAIL_HEADER]: 'a@example.org' }), env: {}, data: {}, next: async () => new Response('ok') };
-    const res = await middleware(context);
-    assert.equal(res.status, 200);
-    assert.equal(context.data.adminEmail, 'a@example.org');
-    assert.match(res.headers.get('X-Robots-Tag'), /noindex/);
-    assert.match(res.headers.get('Content-Security-Policy'), /frame-ancestors 'none'/);
-  });
-});
+function emptyDb() {
+  return fakeDb([]);
+}
 
 describe('formatting', () => {
   it('formats rand from cents', () => {
