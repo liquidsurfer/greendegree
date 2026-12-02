@@ -48,8 +48,10 @@ greendegree/
 ├── functions/api/charge.js         # Create a Yoco checkout and record the attempt
 ├── functions/api/confirm.js        # Donor returned; verify the checkout and update the row
 ├── functions/api/yoco-webhook.js   # Signed Yoco webhook; authoritative payment outcome
+├── functions/admin/payments/       # Read-only payments summary + CSV (behind Cloudflare Access)
 ├── lib/yoco.js                     # Checkout API + webhook signature helpers
 ├── lib/payment-ledger.js           # D1 payment_attempts ledger
+├── lib/payment-admin.js            # Queries, access check and HTML for /admin/payments
 ├── migrations/                     # D1 SQL for payment_attempts
 ├── wrangler.toml                   # D1 binding name (DB); not the Pages source of truth
 ├── public/                   # Static assets (fonts, favicon, OG image, robots.txt)
