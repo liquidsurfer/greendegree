@@ -1,4 +1,10 @@
 ---
+// HIDDEN WHILE THE ONLINE SHOP IS CLOSED.
+// Astro skips files and folders in src/pages that start with "_", so this
+// page (and _shop/[slug].astro) is not built. public/_redirects also sends
+// /shop and /shop/* to the homepage. To reopen the shop: rename _shop.astro
+// back to shop.astro and _shop/ back to shop/, then delete the /shop lines
+// in public/_redirects.
 import Layout from '../../layouts/Layout.astro';
 import { getProducts } from '../../lib/products';
 

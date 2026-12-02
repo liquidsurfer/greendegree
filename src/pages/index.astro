@@ -9,8 +9,6 @@ import imgHowCreate   from '../assets/images/how-02-create.jpg';
 import imgHowContrib  from '../assets/images/how-03-contribute.jpg';
 import imgTransition  from '../assets/images/01-kite-cederberg.jpg';
 import imgKiteTrio    from '../assets/images/02b-hero-kite-trio.jpg';
-import imgDenim       from '../assets/images/04-collection-denim.jpg';
-import imgParachute   from '../assets/images/14-parachute-tote.jpeg';
 import imgClassroom   from '../assets/images/classroom-pencil-cases-sepia.jpg';
 
 /* Hero photo. Desktop keeps the one full-size WebP it always had.
@@ -219,39 +217,30 @@ const heroDeskQuery = '(min-width: 821px)';
   </div>
 </section>
 
-<!-- COLLECTIONS -->
-<section class="hp-collections gd-rail" id="collections">
-  <div class="hp-collections__head">
-    <div>
-      <h2 class="hp-collections__title">three collections.</h2>
-      <p class="hp-collections__intro">kites become beach bags. denim becomes jackets. parachutes become hand bags.</p>
+<!-- SHOP TEASER
+     The online shop is closed for now, so this replaces the three collection
+     tiles with a single coming-soon beat. The old tile markup is in git
+     history (commit before this one) if the collections come back. -->
+<section class="hp-soon" id="collections" aria-labelledby="hp-soon-title">
+  <div class="hp-soon__inner gd-rail">
+    <div class="hp-soon__text">
+      <span class="gn-eyebrow">online shop</span>
+      <h2 class="hp-soon__title" id="hp-soon-title">shop coming soon<span class="gn-deg">.</span></h2>
+      <p class="hp-soon__lede">kites become beach bags. denim becomes jackets. parachutes become hand bags. our online shop is still coming together.</p>
+      <a class="hp-soon__dm" href={brand.social.instagramDmHref} target="_blank" rel="noopener noreferrer">dm us on insta →</a>
     </div>
-    <span class="hp-collections__soon">online shop — coming soon</span>
-  </div>
-  <div class="hp-tiles">
-    <div class="hp-tile">
-      <div class="hp-tile__img-wrap">
-        <Image class="hp-tile__img" src={imgKiteTrio} alt="three kite-fabric cooler bags in orange, pink and blue" width={1200} format="webp" />
-      </div>
-      <div class="hp-tile__name">kite collection</div>
-      <div class="hp-tile__meta">beach bags, coolers, and smaller carry — cut and stitched from recycled kitesurfing sails.</div>
-      <div class="hp-tile__price">beach bags R 750  ·  coolers R 1,000  ·  smaller R 350–500</div>
-    </div>
-    <div class="hp-tile">
-      <div class="hp-tile__img-wrap">
-        <Image class="hp-tile__img" src={imgDenim} alt="denim jacket — close up on buttons and lining" width={1200} format="webp" />
-      </div>
-      <div class="hp-tile__name">denim collection</div>
-      <div class="hp-tile__meta">one-of-a-kind jackets, cut from donated jeans. no two alike.</div>
-      <div class="hp-tile__price">R 2,000–3,500</div>
-    </div>
-    <div class="hp-tile">
-      <div class="hp-tile__img-wrap">
-        <Image class="hp-tile__img" src={imgParachute} alt="crocheted tote made from strips of recycled plastic — yellow, green, blue and white" width={1200} format="webp" />
-      </div>
-      <div class="hp-tile__name">parachute collection</div>
-      <div class="hp-tile__meta">crocheted hand bags from donated parachutes — stitched in the workshop.</div>
-      <div class="hp-tile__price">R 500–2,500</div>
+    <div class="hp-soon__media">
+      <Image
+        class="hp-soon__img"
+        src={imgKiteTrio}
+        alt="three kite-fabric cooler bags in orange, pink and blue"
+        width={1200}
+        widths={[480, 720, 960, 1200]}
+        sizes="(max-width: 820px) calc(100vw - 40px), 520px"
+        format="webp"
+        loading="lazy"
+        decoding="async"
+      />
     </div>
   </div>
 </section>
@@ -1008,10 +997,56 @@ const heroDeskQuery = '(min-width: 821px)';
 }
 
 /* ============================================================
-   COLLECTIONS — mobile responsive (tiles stack via global.css)
+   SHOP TEASER — stands in for the collection tiles while the
+   online shop is closed. Cream ground, photo right on desktop,
+   photo first on phones. Left edge sits on the shared rail.
    ============================================================ */
+.hp-soon { background: var(--color-bg); padding-block: 120px 128px; }
+.hp-soon__inner {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 520px);
+  gap: 72px;
+  align-items: center;
+}
+.hp-soon__text { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
+.hp-soon__title {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--color-ink);
+  margin: 0 0 0 calc(-1 * var(--optical-lsb-display));
+  text-wrap: balance;
+}
+.hp-soon__lede {
+  font-family: var(--font-ui);
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--color-ink-soft);
+  margin: 0;
+  max-width: 40ch;
+}
+.hp-soon__dm {
+  font-family: var(--font-ui);
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  color: var(--color-ink);
+  text-decoration: none;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--color-lime);
+  transition: border-color 160ms var(--ease-standard), color 160ms var(--ease-standard);
+}
+.hp-soon__dm:hover { color: var(--color-sage-deep); border-color: var(--color-sage-deep); }
+.hp-soon__dm:focus-visible { outline: 2px solid var(--color-sage-deep); outline-offset: 4px; }
+.hp-soon__media { aspect-ratio: 4/5; overflow: hidden; background: var(--color-bg-tint); }
+.hp-soon__img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 60%; }
+
 @media (max-width: 820px) {
-  .hp-collections__head { flex-wrap: wrap; gap: 16px; }
+  .hp-soon { padding-block: 72px 88px; }
+  .hp-soon__inner { grid-template-columns: 1fr; gap: 32px; }
+  .hp-soon__media { order: -1; aspect-ratio: 4/5; }
+  .hp-soon__text { gap: 20px; }
 }
 
 /* ============================================================

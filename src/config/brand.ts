@@ -15,5 +15,7 @@ export const brand = {
   social: {
     instagramHandle: 'greendegree_',
     instagramHref:   'https://www.instagram.com/greendegree_/',
+    /** Opens a DM thread with the account (Instagram app on phones, web otherwise). */
+    instagramDmHref: 'https://ig.me/m/greendegree_',
   },
 } as const;
