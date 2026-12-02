@@ -288,7 +288,7 @@ img { display: block; }
     transform: translateY(0);
     bottom: calc(72px + env(safe-area-inset-bottom, 0px));
   }
-  /* Homepage closing sections have their own big buttons (index.astro
+  /* Homepage closing sections carry their own buttons (index.astro
      toggles .fab-tuck). Hidden, not just transparent, so it also leaves
      the tab order; visibility flips after the fade. */
   :root.fab-tuck .g-fab--donate {
@@ -782,6 +782,40 @@ img { display: block; }
   .hp-counter { border-left: 0; border-top: 1px solid var(--color-rule); padding: 48px 0; min-height: auto; }
   .hp-counter:first-child { border-top: 0; }
   .hp-counters__stamp { text-align: left; }
+}
+
+/* ---- Invite ---- */
+
+.hp-invite { background: var(--color-bg); padding-block: 160px 140px; border-top: 1px solid var(--color-rule); }
+.hp-invite__inner { display: grid; gap: 48px; }
+.hp-invite__quote {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(2.5rem, 6vw, 5.5rem);
+  line-height: 1.02;
+  letter-spacing: -0.028em;
+  color: var(--color-ink);
+  margin: 0;
+  max-width: 18ch;
+  text-wrap: balance;
+}
+.hp-invite__quote .gn-deg { color: var(--color-lime); }
+.hp-invite__cta-row { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 8px; }
+.hp-invite__cta {
+  font-family: var(--font-ui);
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  color: var(--color-bg);
+  background: var(--color-sage-deep);
+  padding: 16px 28px;
+  border: 1px solid var(--color-sage-deep);
+  transition: background 160ms, color 160ms;
+}
+.hp-invite__cta:hover { background: var(--color-ink); border-color: var(--color-ink); }
+.hp-invite__cta--ghost { background: transparent; color: var(--color-ink); border-color: var(--color-ink); }
+.hp-invite__cta--ghost:hover { background: var(--color-ink); color: var(--color-bg); }
+@media (max-width: 720px) {
+  .hp-invite { padding-block: 96px 80px; }
 }
 
 /* ---- Footer ---- */
