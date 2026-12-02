@@ -245,20 +245,6 @@ const heroDeskQuery = '(min-width: 821px)';
   </div>
 </section>
 
-<!-- PRESS BAR -->
-<section class="hp-press">
-  <div class="hp-press__inner gd-rail">
-    <span class="hp-press__label">as featured in</span>
-    <div class="hp-press__pubs">
-      <a href="/articles" class="hp-press__pub">Green Economy Media</a>
-      <span class="hp-press__sep" aria-hidden="true">·</span>
-      <a href="/articles" class="hp-press__pub">Good Things Guy</a>
-      <span class="hp-press__sep" aria-hidden="true">·</span>
-      <a href="/articles" class="hp-press__pub">Twyg</a>
-    </div>
-  </div>
-</section>
-
 <!-- SEE THE IMPACT -->
 <section class="hp-see" id="see-impact">
   <div class="hp-see__inner gd-rail">
@@ -282,6 +268,20 @@ const heroDeskQuery = '(min-width: 821px)';
     </blockquote>
     <div class="hp-invite__cta-row">
       <a class="hp-invite__cta" href={routes.donate}>donate</a>
+    </div>
+  </div>
+</section>
+
+<!-- PRESS BAR -->
+<section class="hp-press">
+  <div class="hp-press__inner gd-rail">
+    <span class="hp-press__label">as featured in</span>
+    <div class="hp-press__pubs">
+      <a href="/articles" class="hp-press__pub">Green Economy Media</a>
+      <span class="hp-press__sep" aria-hidden="true">·</span>
+      <a href="/articles" class="hp-press__pub">Good Things Guy</a>
+      <span class="hp-press__sep" aria-hidden="true">·</span>
+      <a href="/articles" class="hp-press__pub">Twyg</a>
     </div>
   </div>
 </section>
@@ -1054,9 +1054,9 @@ const heroDeskQuery = '(min-width: 821px)';
 
    Grounded in --color-lime: the unit-lime fill above resolves to a
    full lime viewport at the end of its runway, so this band reads as
-   that fill having completed. Sits after the press bar and before the
-   full-bleed invite photo; the two close the page, right above the
-   footer, giving a flat-colour beat before the last image.
+   that fill having completed. Sits between the shop teaser and the
+   full-bleed invite photo, giving the page a flat-colour beat before
+   the last image. The press bar follows the invite, above the footer.
    ============================================================ */
 .hp-see {
   background: var(--color-lime);
