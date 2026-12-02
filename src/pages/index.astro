@@ -1232,6 +1232,18 @@ const heroDeskQuery = '(min-width: 821px)';
 /* Lime on cream is ~1.4:1, too faint at this size; sage-deep keeps the
    brand green and passes. */
 .hp-invite__quote .gn-deg { color: var(--color-sage-deep); }
+/* Donate matches the site's other donate buttons: lime with ink text
+   (~9:1). Shared size and font come from .hp-invite__cta; this section only. */
+.hp-invite .hp-invite__cta {
+  background: var(--color-lime);
+  border-color: var(--color-lime);
+  color: var(--color-ink);
+}
+.hp-invite .hp-invite__cta:hover {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-bg);
+}
 @media (max-width: 720px) {
   .hp-invite { padding-top: 0; }
   .hp-invite__media { aspect-ratio: 4 / 3; margin-bottom: 80px; }
