@@ -20,16 +20,14 @@ export const brand = {
    *  if the QR is ever replaced, decode the new one and update this. */
   snapscanUrl: 'https://pos.snapscan.io/qr/irhy7PWk',
 
-  /** Bank transfer (EFT) details shown on /donate. From Anne only.
-   *  Any value still starting with "[TO WRITE" renders as-is, without a copy button. */
+  /** Bank transfer (EFT) details shown on /donate. From Anne only. */
   bankTransfer: {
     bank:          'Standard Bank',
     accountName:   'Greendegree',
     accountNumber: '04 568 422 7',
-    branchCode:    '[TO WRITE: branch code]',
-    reference:     '[TO WRITE: reference, e.g. "donate" + your surname]',
-    /** Where donors send proof of payment for a receipt. Anne to confirm (suggested: anne@greendegree.org). */
-    receiptEmail:  '[TO WRITE: address]',
+    /** Standard Bank universal branch code. TODO: confirm with Anne against her statement before launch. */
+    branchCode:    '051001',
+    reference:     'Use your name as the reference',
   },
 
   social: {

@@ -9,18 +9,16 @@ import imgSnapScan from '../assets/images/snapscan-qr.png';
    link: switch on only after a real R2 test on a phone shows the amount filled in. */
 const SNAPSCAN_PREFILL = false;
 
-const isPlaceholder = (value: string) => value.startsWith('[TO WRITE');
-
 const bank = brand.bankTransfer;
-/* numeric: the copy button strips spaces, so "1234 567 890" pastes as digits. */
+/* numeric: the copy button strips spaces, so "1234 567 890" pastes as digits.
+   copyable: false shows the value as text only (an instruction, not a value to copy). */
 const eftRows = [
-  { id: 'bank',      label: 'bank',           value: bank.bank,          numeric: false },
-  { id: 'name',      label: 'account name',   value: bank.accountName,   numeric: false },
-  { id: 'number',    label: 'account number', value: bank.accountNumber, numeric: true },
-  { id: 'branch',    label: 'branch code',    value: bank.branchCode,    numeric: true },
-  { id: 'reference', label: 'reference',      value: bank.reference,     numeric: false },
+  { id: 'bank',      label: 'bank',           value: bank.bank,          numeric: false, copyable: true },
+  { id: 'name',      label: 'account name',   value: bank.accountName,   numeric: false, copyable: true },
+  { id: 'number',    label: 'account number', value: bank.accountNumber, numeric: true,  copyable: true },
+  { id: 'branch',    label: 'branch code',    value: bank.branchCode,    numeric: true,  copyable: true },
+  { id: 'reference', label: 'reference',      value: bank.reference,     numeric: false, copyable: false },
 ];
-const receiptEmail = bank.receiptEmail;
 
 const donateSchema = {
   '@context': 'https://schema.org',
@@ -764,8 +762,6 @@ const donateSchema = {
   cursor: pointer;
 }
 .dn-copy:hover { color: var(--color-ink); }
-.dn-eft__receipt { margin-top: 16px; }
-.dn-eft__receipt a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 640px) {
   /* Label above value; the copy button keeps its own column so long
@@ -956,7 +952,7 @@ const donateSchema = {
           <div class="dn-eft__row">
             <dt class="dn-eft__label">{row.label}</dt>
             <dd class="dn-eft__value" id={`dn-eft-${row.id}`}>{row.value}</dd>
-            {!isPlaceholder(row.value) && (
+            {row.copyable && (
               <dd class="dn-eft__copycell">
                 <button
                   class="dn-copy"
@@ -971,11 +967,6 @@ const donateSchema = {
           </div>
         ))}
       </dl>
-      <p class="dn-way__text dn-eft__receipt">
-        For a receipt, email your proof of payment to {isPlaceholder(receiptEmail)
-          ? receiptEmail
-          : <a href={`mailto:${receiptEmail}`}>{receiptEmail}</a>}.
-      </p>
       <p class="dn-sr" id="dn-copy-status" aria-live="polite"></p>
     </div>
   </div>
