@@ -44,6 +44,8 @@ greendegree/
 ├── functions/api/charge.js         # Create a Yoco checkout and record the attempt
 ├── functions/api/confirm.js        # Donor returned; verify the checkout and update the row
 ├── functions/api/yoco-webhook.js   # Signed Yoco webhook; authoritative payment outcome
+├── functions/api/contact.js        # Contact form: spam checks, Turnstile, then FormSubmit
+├── lib/contact.js                  # Contact validation, Turnstile verify, delivery
 ├── lib/yoco.js                     # Checkout API + webhook signature helpers
 ├── lib/payment-ledger.js           # D1 payment_attempts ledger
 ├── migrations/                     # D1 SQL for payment_attempts
@@ -83,6 +85,9 @@ bun run preview   # preview the build locally
 | `YOCO_SECRET_KEY` | Yes (donate page) | Yoco **secret** key (`sk_live_…` in production). Not the public `pk_` key. |
 | `YOCO_WEBHOOK_SECRET` | To record payments when the donor never returns | `whsec_…` returned once when the webhook is registered |
 | `PAYMENTS_TENANT_ID` | No (defaults to `greendegree`) | Merchant id stored on every attempt, so later clients can share the table |
+| `PUBLIC_TURNSTILE_SITE_KEY` | Yes (contact page) | Turnstile **site** key (public). Read at **build** time, so redeploy after changing it |
+| `TURNSTILE_SECRET_KEY` | Yes (contact page) | Turnstile **secret** key. Encrypt it in the dashboard |
+| `FORMSUBMIT_TARGET` | No (defaults to `anne@greendegree.org`) | The random FormSubmit alias, so the inbox address is not the delivery key |
 
 Set these in the Cloudflare Pages dashboard under Settings → Environment Variables — never commit them. The Pages Functions read them at request time. `YOCO_SECRET_KEY` must be the live secret key on production; a test key creates checkouts that reject real cards. Payment attempts are stored in Cloudflare D1 through the `DB` binding. If that binding is missing, donations still check out and nothing is written.
 
@@ -122,13 +127,57 @@ In the Yoco app, confirm `greendegree.org` is listed under Checkout → Verified
 
 Register one webhook in the Yoco app (there is a limit of five) for `https://greendegree.org/api/yoco-webhook`, subscribed to `payment.succeeded`, `payment.failed`, and `checkout.expired`. Put the returned `whsec_…` value in `YOCO_WEBHOOK_SECRET`. The donor's return to `/donate` also updates the row, but the webhook is what records a payment when the browser never comes back. The thank-you screen is only the Yoco redirect, not the record.
 
+### Contact form spam protection
+
+The contact form posts to `/api/contact` (a Pages Function), not to FormSubmit directly. The function drops spam before anything reaches the inbox:
+
+1. **Honeypot.** A hidden `website` field. If it is filled in, the function says "sent" and delivers nothing.
+2. **Too fast.** A form filled in under 3 seconds is treated the same way.
+3. **Field checks.** Required fields, length caps (name 100, email 254, message 5 000), a real-looking email, a known subject, no links in the name.
+4. **Light rate limit.** 5 sends per IP per 10 minutes, per Worker instance. It only slows bursts.
+5. **Cloudflare Turnstile.** An invisible check (it shows a click box only when Cloudflare is unsure). The function verifies the token with Cloudflare before sending.
+6. **Delivery.** The function forwards the message to FormSubmit (to Anne, Cheryl copied, reply-to set to the sender).
+
+If Turnstile or FormSubmit cannot be reached, the visitor sees "that didn't send", keeps their typed message, and gets a link that opens their email app with the message already filled in, addressed to Anne and Cheryl. Nothing is silently lost.
+
+Until `TURNSTILE_SECRET_KEY` is set, the function skips step 5 and logs `TURNSTILE_SECRET_KEY is not set`, so the form keeps working while setup is half done. **Set both Turnstile keys together.** A site key without the secret does nothing; a secret without the site key blocks every message (visitors are shown the email fallback).
+
+#### Setup (one time)
+
+1. **Create the widget.** Cloudflare dashboard → Turnstile → Add widget.
+   - Name: `greendegree contact`
+   - Hostnames: `greendegree.org` and `greendegree.pages.dev` (the second covers preview deployments; use the project's real `*.pages.dev` name if different)
+   - Widget mode: **Managed**
+   - Copy the **Site key** and the **Secret key**.
+2. **Add the keys to Pages.** Workers & Pages → greendegree → Settings → Variables and Secrets. For **Production** and **Preview**:
+   - `PUBLIC_TURNSTILE_SITE_KEY` = the site key, type **Text**
+   - `TURNSTILE_SECRET_KEY` = the secret key, type **Secret** (Encrypt)
+3. **Redeploy.** The site key is baked into the page at build time. Deployments → latest → Retry deployment (or merge the next change).
+4. **Check it.** Open `/contact`, send a test message, and confirm it arrives. In Pages → Functions → Real-time logs, a bad setup shows `Turnstile did not pass` or `FormSubmit delivery failed`.
+5. **Optional, recommended: hide the inbox address from FormSubmit.** The old form exposed `formsubmit.co/anne@greendegree.org` in the page source, so spam bots can post to FormSubmit directly and skip this site. In the FormSubmit activation email (or by asking FormSubmit for it), find the random alias string for `anne@greendegree.org`. Set it as `FORMSUBMIT_TARGET` (type **Secret**) for Production and Preview. If spam keeps arriving after the keys are set, it is coming through that direct route; the next step is a different delivery service.
+
+FormSubmit is already activated for `anne@greendegree.org`. If it ever sends a new "Activate form" email after this change, click the link in it once; until then the function shows visitors the email fallback and logs `FormSubmit delivery failed: ... Activation`.
+
+#### Local testing
+
+`bun run dev` serves pages only, not functions. To try the whole form locally with Cloudflare's test keys (these never send real checks):
+
+```bash
+PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA bun run build
+npx wrangler pages dev dist --binding TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+```
+
+Use the secret `2x0000000000000000000000000000000AA` instead to see the "couldn't confirm" error. A successful local send **does** go to FormSubmit and Anne's inbox. To test without emailing anyone, fill the hidden honeypot field in the browser console: `document.querySelector('[name=website]').value = 'x'`.
+
+`bun run test` covers the function without any network calls.
+
 ---
 
 ## Deployment
 
 Cloudflare Pages builds and deploys automatically when `main` is updated. Build command: `bun run build`. Output directory: `dist`.
 
-The Yoco payment routes (`functions/api/charge.js`, `functions/api/confirm.js`, `functions/api/yoco-webhook.js`) run as Cloudflare Pages Functions and deploy with the site.
+The Yoco payment routes (`functions/api/charge.js`, `functions/api/confirm.js`, `functions/api/yoco-webhook.js`) and the contact route (`functions/api/contact.js`) run as Cloudflare Pages Functions and deploy with the site.
 
 ---
 
