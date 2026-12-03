@@ -253,12 +253,15 @@ describe('formatting', () => {
     assert.equal(csvCell(-5), '-5');
   });
 
-  it('writes a header row and rand amounts', () => {
-    const csv = toCsv([{ attempted_at: '2026-12-01T10:00:00.000Z', amount_cents: 75000, status: 'succeeded' }]);
+  it('writes the ledger columns in order, SAST date first, amount last', () => {
+    const csv = toCsv([{
+      attempted_at: '2026-12-01T10:00:00.000Z', amount_cents: 75000, refunded_cents: 2500, status: 'succeeded',
+      provider_status: 'completed', last_source: 'webhook', donor_name: '@SUM(A1)', donor_contact: '=1+1',
+    }]);
     const lines = csv.replace(/^﻿/, '').trimEnd().split('\r\n');
     assert.equal(lines.length, 2);
-    assert.match(lines[0], /^attempted_at,updated_at,amount_rand,amount_cents,/);
-    assert.match(lines[1], /^2026-12-01T10:00:00.000Z,,750.00,75000,,succeeded,/);
+    assert.equal(lines[0], 'date_sast,donor_name,donor_contact,status,yoco_status,via,mode,error_code,error_message,attempt_id,checkout_id,payment_id,attempted_at_utc,updated_at_utc,currency,refunded_rand,amount_rand');
+    assert.equal(lines[1], "2026-12-01 12:00,'@SUM(A1),'=1+1,succeeded,completed,webhook,,,,,,,2026-12-01T10:00:00.000Z,,,25.00,750.00");
   });
 });
 
@@ -270,10 +273,11 @@ describe('admin page', () => {
       { status: 'abandoned', n: 1, cents: 15000 },
     ]],
     ['GROUP BY month', [{ month: '2026-12', n: 2, cents: 150000 }, { month: '2026-11', n: 1, cents: 75000 }]],
-    ['LIMIT 50', [
-      { attempted_at: '2026-12-01T10:00:00.000Z', amount_cents: 75000, status: 'succeeded', error_code: null, processing_mode: 'live' },
-      { attempted_at: '2026-11-30T10:00:00.000Z', amount_cents: 15000, status: 'failed', error_code: '<script>', processing_mode: 'test' },
+    ['LIMIT 200', [
+      { attempted_at: '2026-12-01T10:00:00.000Z', amount_cents: 75000, status: 'succeeded', provider_status: 'completed', last_source: 'webhook', error_code: null, processing_mode: 'live' },
+      { attempted_at: '2026-11-30T10:00:00.000Z', amount_cents: 15000, status: 'failed', provider_status: '<i>', last_source: 'return', error_code: '<script>', processing_mode: 'test' },
     ]],
+    ['AS all_rows', [{ last_success: '2026-12-01T10:00:00.000Z', window_attempts: 0, window_succeeded: 0, window_failed: 0, test_rows: 1, all_rows: 250 }]],
     ['FROM payment_attempts\n      WHERE tenant_id = ?\n      ORDER BY attempted_at DESC', [
       { attempted_at: '2026-12-01T10:00:00.000Z', amount_cents: 75000, status: 'succeeded' },
     ]],
@@ -288,9 +292,11 @@ describe('admin page', () => {
     assert.match(html, /Dec 2026/);
     assert.match(html, /<dt>failed<\/dt><dd>2<\/dd>/);
     assert.match(html, /<dt>attempts started<\/dt><dd>6<\/dd>/);
-    assert.match(html, /<dt>success rate<\/dt><dd>50%<\/dd>/);
     assert.match(html, /<dt>cancelled or abandoned<\/dt><dd>1<\/dd>/);
     assert.match(html, /&lt;script&gt;/);
+    assert.match(html, /&lt;i&gt;/);
+    assert.match(html, /Showing the latest 2 of 250 attempts/);
+    assert.match(html, /1 test payment ignored/);
     assert.doesNotMatch(html, /<script>/);
     assert.match(html, /name="robots" content="noindex/);
     for (const call of db.calls) assert.equal(call.binds[0], 'greendegree');

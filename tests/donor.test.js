@@ -180,45 +180,95 @@ describe('admin: totals, health and donors (real SQLite)', () => {
     assert.equal(summary.months.reduce((sum, m) => sum + m.cents, 0), 85000);
     assert.deepEqual(summary.health, {
       lastSuccess: hoursAgo(2),
-      dayAttempts: 2,
-      daySucceeded: 1,
-      dayFailed: 1,
-      latestIsTest: false,
+      windowAttempts: 2,
+      windowSucceeded: 1,
+      windowFailed: 1,
+      windowCardStep: 0,
+      latest: [
+        { status: 'failed', attemptedAt: hoursAgo(1) },
+        { status: 'succeeded', attemptedAt: hoursAgo(2) },
+        { status: 'succeeded', attemptedAt: hoursAgo(30) },
+      ],
     });
+    assert.equal(summary.testRows, 1);
+    assert.equal(summary.allRows, 6);
   });
 
-  it('renders the health signal, headline totals and donors, escaped', async () => {
+  it('renders health, activity, the ledger with amount last, and an escaped donor', async () => {
     const summary = await loadSummary({ DB: seed() }, now);
     const html = renderSummaryPage({ summary, email: 'anne@greendegree.org', now: new Date(now) });
     assert.match(html, /working<\/p>/);
     assert.match(html, /1 donation succeeded in the last 24 hours/);
+    assert.match(html, /1 test payment ignored\./);
+    assert.match(html, /how this is decided/);
+    assert.match(html, /<dt>attempts<\/dt><dd>2<\/dd>/);
     assert.match(html, /R850<\/div>/);
     assert.match(html, /2 payments, after refunds · <span class="ad-keep-case">R50<\/span> refunded/);
     assert.match(html, /<dt>attempts started<\/dt><dd>5<\/dd>/);
-    assert.match(html, /<dt>success rate<\/dt><dd>40%<\/dd>/);
-    assert.match(html, /<dt>failed<\/dt><dd>1<\/dd>/);
     assert.match(html, /<dt>cancelled or abandoned<\/dt><dd>2<\/dd>/);
     assert.match(html, /&lt;b&gt;Thandi&lt;\/b&gt;/);
     assert.doesNotMatch(html, /<b>Thandi/);
     assert.match(html, /thandi@example\.org/);
     assert.match(html, /<span class="ad-faint">anonymous<\/span>/);
-    assert.match(html, /R50 refunded<\/span>/);
+
+    // Column order: amount is the last header and the last cell of every row.
+    const heads = [...html.match(/<table class="ad-table ad-ledger">[\s\S]*?<\/thead>/)[0].matchAll(/<th scope="col"[^>]*>([^<]+)/g)].map((m) => m[1].trim());
+    assert.deepEqual(heads, ['date', 'donor', 'contact', 'status', 'yoco status', 'via', 'refunded', 'amount']);
+    for (const row of html.match(/<tbody>[\s\S]*?<\/tbody>/g).at(-1).split('</tr>').slice(0, -1)) {
+      assert.match(row, /<td class="ad-num ad-col-amount">R[\d,.]+<\/td>\s*$/);
+    }
+    // Footer tally: all-time succeeded, net of refunds, test excluded and labelled.
+    assert.match(html, /<tfoot>[\s\S]*succeeded total, net of refunds[\s\S]*2 payments · R50 refunded · 1 test row excluded[\s\S]*<td class="ad-num ad-col-amount">R850<\/td>/);
+    assert.match(html, /<tr class="ad-row--test">/);
+    // Legend covers every status.
+    for (const status of ['created', 'succeeded', 'failed', 'cancelled', 'abandoned']) {
+      assert.match(html, new RegExp(`<dt class="ad-status--${status}">${status}</dt><dd>`));
+    }
+    assert.doesNotMatch(html, /test mode/i);
   });
 
-  it('CSV carries donor columns, formula-guarded', async () => {
+  it('CSV mirrors the ledger columns, amount last, formula-guarded', async () => {
     const csv = toCsv(await loadExportRows({ DB: seed() }));
     const [head, ...rows] = csv.replace(/^\uFEFF/, '').trimEnd().split('\r\n');
-    assert.match(head, /,refunded_cents,donor_name,donor_contact$/);
-    assert.ok(rows.some((line) => line.endsWith(',0,<b>Thandi</b>,thandi@example.org')));
-    assert.ok(rows.some((line) => line.endsWith(",0,,'+27 82 123 4567")));
+    assert.match(head, /^date_sast,donor_name,donor_contact,status,yoco_status,via,/);
+    assert.match(head, /,refunded_rand,amount_rand$/);
+    assert.equal(rows.length, 6);
+    assert.ok(rows.some((line) => /^2026-12-03 10:00,<b>Thandi<\/b>,thandi@example\.org,succeeded,/.test(line) && line.endsWith(',0.00,750.00')));
+    assert.ok(rows.some((line) => line.includes(",,'+27 82 123 4567,abandoned,") && line.endsWith(',0.00,150.00')));
+    assert.ok(rows.some((line) => line.endsWith(',50.00,150.00')));
   });
 
-  it('says plainly when the button needs a look', () => {
-    const base = { lastSuccess: '', dayAttempts: 0, daySucceeded: 0, dayFailed: 0, latestIsTest: false };
-    assert.equal(buttonHealth({ ...base, dayAttempts: 3, dayFailed: 3 }).tone, 'warn');
-    assert.equal(buttonHealth({ ...base, latestIsTest: true, daySucceeded: 4 }).tone, 'warn');
-    assert.equal(buttonHealth({ ...base, dayAttempts: 2, daySucceeded: 1, dayFailed: 1 }).tone, 'ok');
+  it('health: documented rules, first match wins', () => {
+    const base = { lastSuccess: '', windowAttempts: 0, windowSucceeded: 0, windowFailed: 0, latest: [] };
+    const failed = (h) => ({ status: 'failed', attemptedAt: hoursAgo(h) });
+    // Last 3 attempts all failed: check, even with an earlier success in the window, even if old.
+    const streak = buttonHealth({ ...base, windowAttempts: 4, windowSucceeded: 1, windowFailed: 3, latest: [failed(1), failed(2), failed(3)] });
+    assert.equal(streak.tone, 'warn');
+    assert.match(streak.line, /The last 3 attempts all failed, the newest at 2026-12-03 11:00 SAST/);
+    assert.equal(buttonHealth({ ...base, latest: [failed(100), failed(101), failed(102)] }).word, 'check');
+    // Fewer than 3 attempts on record never makes a streak.
+    assert.equal(buttonHealth({ ...base, latest: [failed(100), failed(101)] }).tone, 'quiet');
+    // Any success in 24h: working.
+    assert.equal(buttonHealth({ ...base, windowAttempts: 2, windowSucceeded: 1, windowFailed: 1, latest: [failed(1), { status: 'succeeded' }] }).tone, 'ok');
+    // Failures in 24h, no success: check.
+    assert.match(buttonHealth({ ...base, windowAttempts: 1, windowFailed: 1, latest: [failed(1)] }).line, /1 attempt failed in the last 24 hours and none succeeded/);
+    // Otherwise quiet.
     assert.equal(buttonHealth(base).tone, 'quiet');
-    assert.match(buttonHealth({ ...base, dayAttempts: 2 }).line, /2 attempts in the last 24 hours, none finished yet/);
+    assert.match(buttonHealth({ ...base, windowAttempts: 2 }).line, /2 attempts in the last 24 hours, none paid or failed yet/);
+  });
+
+  it('test rows never move health', async () => {
+    const db = sqliteDb([
+      attempt({ attempt_id: id(), status: 'failed', processing_mode: 'test', attempted_at: hoursAgo(1) }),
+      attempt({ attempt_id: id(), status: 'failed', processing_mode: 'test', attempted_at: hoursAgo(2) }),
+      attempt({ attempt_id: id(), status: 'failed', processing_mode: 'test', attempted_at: hoursAgo(3) }),
+      attempt({ attempt_id: id(), status: 'succeeded', processing_mode: 'live', attempted_at: hoursAgo(4) }),
+      attempt({ attempt_id: id(), status: 'failed', processing_mode: null, attempted_at: hoursAgo(5) }),
+    ]);
+    const summary = await loadSummary({ DB: db }, now);
+    assert.equal(summary.testRows, 3);
+    assert.equal(summary.health.windowAttempts, 2);
+    assert.deepEqual(summary.health.latest.map((row) => row.status), ['succeeded', 'failed']);
+    assert.equal(buttonHealth(summary.health).word, 'working');
   });
 });

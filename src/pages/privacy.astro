@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { brand } from '../config/brand.ts';
+import { CONTACT_MAILTO, CONTACT_TO } from '../../lib/contact-recipients.js';
 // Same constant the automatic cleanup uses (lib/donor-retention.js), so this page can't drift from it.
 import { DONOR_RETENTION_YEARS } from '../../lib/donor-retention.js';
 ---
@@ -49,14 +50,14 @@ import { DONOR_RETENTION_YEARS } from '../../lib/donor-retention.js';
         <section class="legal-section">
           <h2>Who can see it</h2>
           <p>Donation records are kept in a private database on Cloudflare, which also hosts this website. Only authorised Green Degree admins can see them, and only after signing in. There is no public way in.</p>
-          <p>Contact form messages are delivered to <a href={brand.email.contactHref}>{brand.email.contactLabel}</a> via <a href="https://formsubmit.co" target="_blank" rel="noopener">formsubmit.co</a>, a third-party form delivery service. They arrive in our inbox and that's where they live.</p>
-          <p>We don't sell, rent or share your details with anyone. The one exception is Yoco, which processes your payment.</p>
+          <p>Contact form messages are delivered to <a href={CONTACT_MAILTO}>{CONTACT_TO}</a> via <a href="https://formsubmit.co" target="_blank" rel="noopener">formsubmit.co</a>, a third-party form delivery service. They arrive in our inbox and that's where they live.</p>
+          <p>We don't sell or rent your details. The optional name and contact details you leave on the donate page are not sent to Yoco. Yoco takes your card details directly from you, on its own payment page. Otherwise we only pass your details to the services listed below, which help us run the site: Cloudflare (hosting and our database) and formsubmit.co (contact form messages).</p>
         </section>
 
         <section class="legal-section">
           <h2>How long we keep it</h2>
           <p>If you gave us your name and contact details, we keep them for {DONOR_RETENTION_YEARS} years. After that they are deleted automatically. We keep the rest of the donation record (the amount, the date and whether it went through), but nothing that identifies you.</p>
-          <p>If you'd like your name and contact details removed sooner, just ask at <a href={brand.email.privacyHref}>{brand.email.privacy}</a>. We'll delete them and keep only the amount and date.</p>
+          <p>If you'd like your name and contact details removed sooner, just ask at <a href={brand.email.supportHref}>{brand.email.support}</a>. We'll delete them and keep only the amount and date.</p>
           <p>We keep enquiry emails only as long as we need to answer your message.</p>
         </section>
 
@@ -65,7 +66,7 @@ import { DONOR_RETENTION_YEARS } from '../../lib/donor-retention.js';
           <p>We work with three external services that may process your data:</p>
           <ul>
             <li><strong>Yoco</strong> processes donation payments. See <a href="https://www.yoco.com/za/legal/privacy-policy/" target="_blank" rel="noopener">Yoco's privacy policy</a>.</li>
-            <li><strong>Cloudflare</strong> hosts this website and the database that holds donation records. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare's privacy policy</a>.</li>
+            <li><strong>Cloudflare</strong> hosts this website and the database that holds donation records. Its Turnstile check also makes sure the person sending the contact form is not an automated spam bot, using technical details from your browser. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare's privacy policy</a>.</li>
             <li><strong>formsubmit.co</strong> routes contact form messages to our email. See their <a href="https://formsubmit.co/privacy.pdf" target="_blank" rel="noopener">privacy policy</a>.</li>
           </ul>
           <p>We don't use Google Analytics, Facebook Pixel, or any other tracking or advertising services.</p>
@@ -85,7 +86,7 @@ import { DONOR_RETENTION_YEARS } from '../../lib/donor-retention.js';
             <li>Request deletion of your information</li>
             <li>Object to how we process your information</li>
           </ul>
-          <p>To see, correct or delete what we hold about you, email us at <a href={brand.email.privacyHref}>{brand.email.privacy}</a> and we'll respond promptly.</p>
+          <p>To see, correct or delete what we hold about you, email us at <a href={brand.email.supportHref}>{brand.email.support}</a> and we'll respond promptly.</p>
           <p>If you're unhappy with how we've handled your information, you can also complain to the <a href="https://inforegulator.org.za" target="_blank" rel="noopener">Information Regulator</a>.</p>
         </section>
 
@@ -96,7 +97,7 @@ import { DONOR_RETENTION_YEARS } from '../../lib/donor-retention.js';
 
         <section class="legal-section">
           <h2>Questions?</h2>
-          <p>If you have any privacy questions or concerns, reach us at <a href={brand.email.privacyHref}>{brand.email.privacy}</a>.</p>
+          <p>If you have any privacy questions or concerns, reach us at <a href={brand.email.supportHref}>{brand.email.support}</a>.</p>
         </section>
 
       </div>
