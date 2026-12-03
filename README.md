@@ -15,7 +15,6 @@ green° is a Cape Town non-profit that upcycles kites, denim, and parachutes int
 | Package manager | Bun |
 | Hosting | Cloudflare Pages (auto-deploy on `main`) |
 | Payments | Yoco (ZAR donations via Cloudflare Workers function) |
-| Product data | Airtable — fetched at build time, baked into static output |
 | Image optimisation | Astro Image component (WebP, lazy loading) |
 | Fonts | Fraunces (display) · Inter (UI) — self-hosted, variable |
 
@@ -27,14 +26,11 @@ No JS framework. No UI component library. Styling is a custom CSS design system 
 
 | Route | File | Purpose |
 |---|---|---|
-| `/` | `index.astro` | Landing — hero, product showcase, impact counters |
+| `/` | `index.astro` | Landing — hero, process, impact, "shop coming soon" teaser |
 | `/our-story` | `our-story.astro` | Brand narrative and mission |
 | `/articles` | `articles.astro` | Content hub |
 | `/donate` | `donate.astro` | Donation form (Yoco payment integration) |
-| `/shop` | `shop.astro` | Product listing (Airtable) |
-| `/shop/[slug]` | `shop/[slug].astro` | Product detail (statically generated at build) |
 | `/contact` | `contact.astro` | Contact form |
-| `/coming-soon` | `coming-soon.astro` | Shop placeholder |
 | `/privacy` | `privacy.astro` | Privacy policy |
 | `/terms` | `terms.astro` | Terms of service |
 | `*` | `404.astro` | Not found |
@@ -56,16 +52,12 @@ greendegree/
 ├── wrangler.toml                   # D1 binding name (DB); not the Pages source of truth
 ├── public/                   # Static assets (fonts, favicon, OG image, robots.txt)
 ├── src/
-│   ├── assets/images/        # Product and page images
+│   ├── assets/images/        # Page images
 │   ├── config/
 │   │   ├── brand.ts          # Brand constants (name, emails, social)
 │   │   └── routes.ts         # Route definitions
-│   ├── components/
-│   │   └── ProductCard.astro # Reusable product tile
 │   ├── layouts/
 │   │   └── Layout.astro      # Global wrapper — nav, header, footer
-│   ├── lib/
-│   │   └── products.ts       # Airtable product fetching + mock fallback
 │   ├── pages/                # File-based routing (one file = one route)
 │   └── styles/
 │       └── global.css        # Full design system (~3,500 lines, CSS custom properties)
@@ -96,9 +88,6 @@ bun run preview   # preview the build locally
 | `ACCESS_TEAM_DOMAIN` | Yes for `/admin/payments` | Cloudflare Access team name, e.g. `greendegree` or `greendegree.cloudflareaccess.com`. Plain variable, not a secret |
 | `ACCESS_AUD` | Yes for `/admin/payments` | Application Audience (AUD) tag of the Access app that covers `/admin/payments*`. Plain variable, not a secret |
 | `ADMIN_EMAIL_DOMAIN` | No (defaults to `greendegree.org`) | Only Access users with an email at exactly this domain can open `/admin/payments` |
-| `AIRTABLE_API_KEY` | No (products fall back to mock data) | Airtable read token for the product catalogue |
-| `AIRTABLE_BASE_ID` | No | Airtable base ID |
-| `AIRTABLE_TABLE_NAME` | No (defaults to `Products`) | Airtable products table |
 
 Set these in the Cloudflare Pages dashboard under Settings → Environment Variables — never commit them. The Pages Functions read them at request time. `YOCO_SECRET_KEY` must be the live secret key on production; a test key creates checkouts that reject real cards. Payment attempts are stored in Cloudflare D1 through the `DB` binding. If that binding is missing, donations still check out and nothing is written.
 
@@ -155,7 +144,7 @@ The page can't be viewed locally without a real Access token; `bun run test` cov
 
 Cloudflare Pages builds and deploys automatically when `main` is updated. Build command: `bun run build`. Output directory: `dist`.
 
-The Yoco payment routes (`functions/api/charge.js`, `functions/api/confirm.js`, `functions/api/yoco-webhook.js`) run as Cloudflare Pages Functions and deploy with the site. Product photos for the future shop will go in Cloudflare R2. No bucket or upload code is in this change.
+The Yoco payment routes (`functions/api/charge.js`, `functions/api/confirm.js`, `functions/api/yoco-webhook.js`) run as Cloudflare Pages Functions and deploy with the site.
 
 ---
 
