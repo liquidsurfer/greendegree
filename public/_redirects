@@ -1,5 +1,0 @@
-# The online shop is closed for now. Its pages are not built (see
-# src/pages/_shop.astro); these lines catch old links and bookmarks.
-# 302 (temporary) so nothing gets cached for good. Delete both lines to reopen.
-/shop    /  302
-/shop/*  /  302
