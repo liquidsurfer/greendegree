@@ -44,8 +44,10 @@ greendegree/
 ├── functions/api/charge.js         # Create a Yoco checkout and record the attempt
 ├── functions/api/confirm.js        # Donor returned; verify the checkout and update the row
 ├── functions/api/yoco-webhook.js   # Signed Yoco webhook; authoritative payment outcome
+├── functions/admin/payments/       # Read-only payments summary + CSV (behind Cloudflare Access)
 ├── lib/yoco.js                     # Checkout API + webhook signature helpers
 ├── lib/payment-ledger.js           # D1 payment_attempts ledger
+├── lib/payment-admin.js            # Queries, access check and HTML for /admin/payments
 ├── migrations/                     # D1 SQL for payment_attempts
 ├── wrangler.toml                   # D1 binding name (DB); not the Pages source of truth
 ├── public/                   # Static assets (fonts, favicon, OG image, robots.txt)
@@ -83,6 +85,9 @@ bun run preview   # preview the build locally
 | `YOCO_SECRET_KEY` | Yes (donate page) | Yoco **secret** key (`sk_live_…` in production). Not the public `pk_` key. |
 | `YOCO_WEBHOOK_SECRET` | To record payments when the donor never returns | `whsec_…` returned once when the webhook is registered |
 | `PAYMENTS_TENANT_ID` | No (defaults to `greendegree`) | Merchant id stored on every attempt, so later clients can share the table |
+| `ACCESS_TEAM_DOMAIN` | Yes for `/admin/payments` | Cloudflare Access team name, e.g. `greendegree` or `greendegree.cloudflareaccess.com`. Plain variable, not a secret |
+| `ACCESS_AUD` | Yes for `/admin/payments` | Application Audience (AUD) tag of the Access app that covers `/admin/payments*`. Plain variable, not a secret |
+| `ADMIN_EMAIL_DOMAIN` | No (defaults to `greendegree.org`) | Only Access users with an email at exactly this domain can open `/admin/payments` |
 
 Set these in the Cloudflare Pages dashboard under Settings → Environment Variables — never commit them. The Pages Functions read them at request time. `YOCO_SECRET_KEY` must be the live secret key on production; a test key creates checkouts that reject real cards. Payment attempts are stored in Cloudflare D1 through the `DB` binding. If that binding is missing, donations still check out and nothing is written.
 
@@ -121,6 +126,17 @@ Rows stuck on `created` were left before payment. They become `abandoned` when Y
 In the Yoco app, confirm `greendegree.org` is listed under Checkout → Verified Domains. Live keys stay locked until a domain is verified, and a live checkout has to be referred from that domain.
 
 Register one webhook in the Yoco app (there is a limit of five) for `https://greendegree.org/api/yoco-webhook`, subscribed to `payment.succeeded`, `payment.failed`, and `checkout.expired`. Put the returned `whsec_…` value in `YOCO_WEBHOOK_SECRET`. The donor's return to `/donate` also updates the row, but the webhook is what records a payment when the browser never comes back. The thank-you screen is only the Yoco redirect, not the record.
+
+### Payments admin (`/admin/payments`)
+
+Read-only summary of `payment_attempts` for Anne and Cheryl: totals by status, succeeded payments by month (SAST), the latest 50 attempts, and a CSV export at `/admin/payments/export`. Test-mode rows are left out of the totals.
+
+Every request must carry a Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`). The function checks its RS256 signature against `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, plus `iss`, `aud` (= `ACCESS_AUD`), `exp` and `nbf`, then requires the token's email to be at `ADMIN_EMAIL_DOMAIN`. If `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is missing, everyone gets a 403.
+
+1. Zero Trust → Access → Applications → add a **self-hosted** app with paths `greendegree.org/admin/payments` and `greendegree.pages.dev/admin/payments` (Access matches everything under a path). Add a policy: Allow, Emails ending in `@greendegree.org`.
+2. Copy the app's **Application Audience (AUD) tag** into `ACCESS_AUD`, and the team name (Zero Trust → Settings → Custom Pages, the part before `.cloudflareaccess.com`) into `ACCESS_TEAM_DOMAIN`. Set both for Production and Preview.
+
+The page can't be viewed locally without a real Access token; `bun run test` covers the checks.
 
 ---
 
