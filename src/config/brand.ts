@@ -23,9 +23,9 @@ export const brand = {
   /** Bank transfer (EFT) details shown on /donate. From Anne only.
    *  Any value still starting with "[TO WRITE" renders as-is, without a copy button. */
   bankTransfer: {
-    bank:          '[TO WRITE: bank]',
-    accountName:   '[TO WRITE: account name]',
-    accountNumber: '[TO WRITE: account number]',
+    bank:          'Standard Bank',
+    accountName:   'Greendegree',
+    accountNumber: '04 568 422 7',
     branchCode:    '[TO WRITE: branch code]',
     reference:     '[TO WRITE: reference, e.g. "donate" + your surname]',
     /** Where donors send proof of payment for a receipt. Anne to confirm (suggested: anne@greendegree.org). */
