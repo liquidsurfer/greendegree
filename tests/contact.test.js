@@ -125,8 +125,10 @@ describe('POST /api/contact', () => {
     assert.equal(calls[0].body.idempotency_key, undefined);
 
     const sent = calls[1];
-    assert.equal(sent.url, `https://formsubmit.co/ajax/${CONTACT_TO}`);
-    assert.equal(sent.body._cc, CONTACT_CC.length ? CONTACT_CC.join(',') : undefined);
+    assert.equal(CONTACT_TO, 'hello@greendegree.org');
+    assert.deepEqual(CONTACT_CC, []);
+    assert.equal(sent.url, 'https://formsubmit.co/ajax/hello@greendegree.org');
+    assert.equal(sent.body._cc, undefined);
     assert.equal(sent.body._replyto, 'thandi@example.com');
     assert.equal(sent.body.message, GOOD.message);
     assert.equal(sent.body.website, undefined);

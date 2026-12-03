@@ -136,11 +136,11 @@ The contact form posts to `/api/contact` (a Pages Function), not to FormSubmit d
 3. **Field checks.** Required fields, length caps (name 100, email 254, message 5 000), a real-looking email, a known subject, no links in the name.
 4. **Light rate limit.** 5 well-formed messages per IP per 10 minutes. This counter lives in one Worker instance's memory, so it is not shared between instances and resets often; treat it as a speed bump, not a limit. For a real limit, add a Cloudflare WAF rate limiting rule (Security → WAF → Rate limiting rules): request path equals `/api/contact`, method `POST`, counted per IP, action Block, with the lowest rate your plan allows.
 5. **Cloudflare Turnstile.** An invisible check (it shows a click box only when Cloudflare is unsure). The function verifies the token with Cloudflare before sending, and rejects a token solved on a different hostname.
-6. **Delivery.** The function forwards the message to FormSubmit, reply-to set to the sender. Recipients are set in one file, `lib/contact-recipients.js` (now: Anne, with Cheryl copied). The page's email fallback link and the privacy page read the same file.
+6. **Delivery.** The function forwards the message to FormSubmit, reply-to set to the sender. Recipients are set in one file, `lib/contact-recipients.js` (now: `hello@greendegree.org`, no copies). The page's email fallback link and the privacy page read the same file.
 
 Without JavaScript the Turnstile check cannot run, so the page says so above the form and offers the email address. A no-JS post still reaches the function and comes back to `/contact` with the outcome shown.
 
-If Turnstile or FormSubmit cannot be reached, the visitor sees "that didn't send", keeps their typed message, and gets a link that opens their email app with the message already filled in, addressed to Anne and Cheryl. Nothing is silently lost.
+If Turnstile or FormSubmit cannot be reached, the visitor sees "that didn't send", keeps their typed message, and gets a link that opens their email app with the message already filled in, addressed to hello@greendegree.org. Nothing is silently lost.
 
 Until `TURNSTILE_SECRET_KEY` is set, the function skips step 5 and logs `TURNSTILE_SECRET_KEY is not set` plus `message sent WITHOUT Turnstile verification` for each message, so the form keeps working while setup is half done. **Set both Turnstile keys together.** A site key without the secret does nothing; a secret without the site key blocks every message (visitors are shown the email fallback).
 
@@ -155,12 +155,11 @@ Until `TURNSTILE_SECRET_KEY` is set, the function skips step 5 and logs `TURNSTI
    - `PUBLIC_TURNSTILE_SITE_KEY` = the site key, type **Text**
    - `TURNSTILE_SECRET_KEY` = the secret key, type **Secret** (Encrypt)
 3. **Redeploy.** The site key is baked into the page at build time. Deployments → latest → Retry deployment (or merge the next change).
-4. **Check it.** Open `/contact`, send a test message, and confirm it arrives. In Pages → Functions → Real-time logs, a bad setup shows `Turnstile did not pass` or `FormSubmit delivery failed`.
-5. **Optional, recommended: hide the inbox address from FormSubmit.** The old form exposed `formsubmit.co/anne@greendegree.org` in the page source, so spam bots can post to FormSubmit directly and skip this site. In the FormSubmit activation email (or by asking FormSubmit for it), find the random alias string for `anne@greendegree.org`. Set it as `FORMSUBMIT_TARGET` (type **Secret**) for Production and Preview. If spam keeps arriving after the keys are set, it is coming through that direct route; the next step is a different delivery service.
+4. **Activate hello@ with FormSubmit (one time).** The first message sent through the new form makes FormSubmit email an "Activate form" link to `hello@greendegree.org`. Someone with access to that inbox must click it. Until then the visitor sees the "that didn't send" message with the email link, and the logs show `FormSubmit delivery failed: ... Activation`. Send a test message yourself right after deploying so this happens before a real visitor hits it.
+5. **Check it.** Open `/contact`, send a test message, and confirm it arrives. In Pages → Functions → Real-time logs, a bad setup shows `Turnstile did not pass` or `FormSubmit delivery failed`.
+6. **Optional, recommended: use FormSubmit's alias.** The old form exposed `formsubmit.co/anne@greendegree.org` in the page source, so spam bots can post to FormSubmit directly and skip this site (that old route still delivers to Anne). The new address, hello@, is never put in a form action. In the FormSubmit activation email for hello@ (or by asking FormSubmit for it), find the random alias string. Set it as `FORMSUBMIT_TARGET` (type **Secret**) for Production and Preview. If spam keeps arriving after the keys are set, it is coming through that direct route; the next step is a different delivery service.
 
-**Switching to hello@greendegree.org.** Once that mailbox exists, change `CONTACT_TO` (and `CONTACT_CC` if wanted) in `lib/contact-recipients.js`. FormSubmit will email an activation link to hello@ on the first message; click it once. If `FORMSUBMIT_TARGET` is set, replace it with the alias for hello@, because an alias for anne@ keeps sending to Anne. The site-wide email links in `src/config/brand.ts` are separate and not changed by this.
-
-FormSubmit is already activated for `anne@greendegree.org`. If it ever sends a new "Activate form" email after this change, click the link in it once; until then the function shows visitors the email fallback and logs `FormSubmit delivery failed: ... Activation`.
+**Changing the destination later.** Edit `CONTACT_TO` (and `CONTACT_CC` to copy someone in) in `lib/contact-recipients.js`, then repeat step 4 for the new address. If `FORMSUBMIT_TARGET` is set, replace it with the new address's alias; an old alias keeps sending to the old address. The site-wide email links in `src/config/brand.ts` (terms, privacy contact lines, footer) are separate and not changed by this.
 
 #### Local testing
 
@@ -171,7 +170,7 @@ PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA bun run build
 npx wrangler pages dev dist --binding TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 ```
 
-Use the secret `2x0000000000000000000000000000000AA` instead to see the "couldn't confirm" error. A successful local send **does** go to FormSubmit and Anne's inbox. To test without emailing anyone, fill the hidden honeypot field in the browser console: `document.querySelector('[name=website]').value = 'x'`.
+Use the secret `2x0000000000000000000000000000000AA` instead to see the "couldn't confirm" error. A successful local send **does** go to FormSubmit and the hello@ inbox. To test without emailing anyone, fill the hidden honeypot field in the browser console: `document.querySelector('[name=website]').value = 'x'`.
 
 `bun run test` covers the function without any network calls.
 
