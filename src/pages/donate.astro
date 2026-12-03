@@ -2,7 +2,25 @@
 import Layout from '../layouts/Layout.astro';
 import { Image } from 'astro:assets';
 import { brand } from '../config/brand.ts';
+import { routes } from '../config/routes.ts';
 import imgSnapScan from '../assets/images/snapscan-qr.png';
+
+/* Pre-fill the amount in SnapScan with ?amount=<cents>. Not confirmed for our
+   link: switch on only after a real R2 test on a phone shows the amount filled in. */
+const SNAPSCAN_PREFILL = false;
+
+const isPlaceholder = (value: string) => value.startsWith('[TO WRITE');
+
+const bank = brand.bankTransfer;
+/* numeric: the copy button strips spaces, so "1234 567 890" pastes as digits. */
+const eftRows = [
+  { id: 'bank',      label: 'bank',           value: bank.bank,          numeric: false },
+  { id: 'name',      label: 'account name',   value: bank.accountName,   numeric: false },
+  { id: 'number',    label: 'account number', value: bank.accountNumber, numeric: true },
+  { id: 'branch',    label: 'branch code',    value: bank.branchCode,    numeric: true },
+  { id: 'reference', label: 'reference',      value: bank.reference,     numeric: false },
+];
+const receiptEmail = bank.receiptEmail;
 
 const donateSchema = {
   '@context': 'https://schema.org',
@@ -24,16 +42,19 @@ const donateSchema = {
 
 <style>
 /* ============================================================
-   DONATE PAGE — pencil case funder, then the SnapScan rail
+   DONATE PAGE — one stage, three doors
+   The pencil case calculator is the hero and card (Yoco) is the
+   main door. SnapScan and bank transfer sit in "other ways to
+   give" below, and the amount follows the donor to each of them.
    The lime fills the calculator panel as generosity grows.
-   The panel is a contained 100vh viewport rather than a page
-   scroll lock, so the SnapScan block and the global footer
-   stay reachable below it.
    ============================================================ */
 
 .dn-viewport {
   position: relative;
-  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
   overflow: hidden;
 }
 
@@ -50,7 +71,7 @@ const donateSchema = {
 .dn-stage {
   position: relative;
   z-index: 1;
-  height: 100%;
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -110,6 +131,9 @@ const donateSchema = {
   padding-bottom: 20px;
   white-space: nowrap;
 }
+/* " · R750" after "pencil cases", only while the failure note stands in
+   for the cost line. */
+.dn-count-label__cost { display: none; text-transform: none; }
 
 .dn-cost {
   font-family: var(--font-display);
@@ -161,21 +185,32 @@ const donateSchema = {
   position: relative;
   width: clamp(160px, 28vw, 320px);
 }
+/* The input is 44px tall for an easy grab; only the 1px track shows. */
 .dn-slider {
   -webkit-appearance: none;
   appearance: none;
+  display: block;
   width: 100%;
-  height: 1px;
-  background: var(--color-rule);
-  outline: none;
+  height: 44px;
+  margin: 0;
+  background: transparent;
   border-radius: 0;
   cursor: pointer;
+}
+.dn-slider::-webkit-slider-runnable-track {
+  height: 1px;
+  background: var(--color-rule);
+}
+.dn-slider::-moz-range-track {
+  height: 1px;
+  background: var(--color-rule);
 }
 .dn-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: 18px;
   height: 18px;
+  margin-top: -8.5px;
   border-radius: 50%;
   background: var(--color-ink);
   cursor: pointer;
@@ -193,7 +228,8 @@ const donateSchema = {
 .dn-slider-ticks {
   display: flex;
   justify-content: space-between;
-  margin-top: 8px;
+  margin-top: -14px;
+  pointer-events: none;
 }
 .dn-slider-tick {
   font-family: var(--font-ui);
@@ -222,6 +258,52 @@ const donateSchema = {
 .dn-cta__amount { font-weight: 400; text-transform: none; }
 .dn-cta__arrow { font-size: 18px; }
 
+/* "No payment was made." after a Yoco cancel. Empty otherwise. */
+.dn-cancelled {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-ink-faint);
+  margin: -12px 0 12px;
+}
+.dn-cancelled:empty { display: none; }
+
+/* Phone-only payment line under the Yoco button (replaces .dn-note there). */
+.dn-paynote {
+  display: none;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-ink-faint);
+  margin: 12px 0 0;
+  text-align: left;
+}
+
+/* "or give by SnapScan ↓ bank transfer ↓" */
+.dn-other {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  margin-top: 32px;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  color: var(--color-ink-faint);
+}
+.dn-other__lead { margin-right: -4px; }
+.dn-other__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--color-ink-faint);
+  text-underline-offset: 4px;
+  transition: text-decoration-color var(--dur-base) var(--ease-out);
+}
+.dn-other__link:hover { text-decoration-color: var(--color-ink); }
+
 .dn-note {
   position: absolute;
   bottom: 28px;
@@ -233,6 +315,105 @@ const donateSchema = {
   letter-spacing: 0.04em;
 }
 
+/* Shared buttons for SnapScan and bank transfer, in the failure state and
+   in "other ways to give". Text is written in case: "SnapScan" keeps its caps. */
+.dn-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 20px;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-align: left;
+  color: var(--color-ink);
+  background: transparent;
+  border: 1px solid var(--color-ink);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+}
+.dn-action:hover { background: var(--color-sand); }
+.dn-action--primary { background: var(--color-ink); color: var(--color-bg); }
+.dn-action--primary:hover { background: var(--color-sage-deep); border-color: var(--color-sage-deep); }
+.dn-action__arrow { font-size: 16px; line-height: 1; }
+
+.dn-textlink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  color: var(--color-ink);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--color-ink-faint);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.dn-textlink:hover { text-decoration-color: var(--color-ink); }
+
+/* Phones and tablets get the "open SnapScan" deep link; mouse users get the QR. */
+.dn-action.dn-only-touch { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .dn-action.dn-only-touch { display: flex; }
+  .dn-action.dn-only-mouse { display: none; }
+}
+
+/* ---- Yoco failure, inline (frame A3) ---- */
+.dn-failbox {
+  display: none;
+  width: min(100%, 420px);
+  text-align: left;
+}
+.dn-failnote {
+  background: var(--color-bg-tint);
+  border-left: 2px solid var(--color-ink);
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+.dn-failnote__title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+  margin: 0 0 8px;
+}
+.dn-failnote__title:focus { outline: none; }
+.dn-failnote__body {
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--color-ink-soft);
+  margin: 0;
+}
+.dn-failbox__actions { display: grid; gap: 8px; }
+.dn-failbox__retry { margin-top: 8px; }
+
+.dn-stage.is-failed .dn-controls,
+.dn-stage.is-failed .dn-human,
+.dn-stage.is-failed .dn-cost,
+.dn-stage.is-failed .dn-cancelled,
+.dn-stage.is-failed .dn-cta,
+.dn-stage.is-failed .dn-paynote,
+.dn-stage.is-failed .dn-other { display: none; }
+.dn-stage.is-failed .dn-failbox { display: block; }
+.dn-stage.is-failed .dn-count { font-size: 88px; }
+.dn-stage.is-failed .dn-count-wrap { margin-bottom: 28px; }
+.dn-stage.is-failed .dn-count-label { padding-bottom: 10px; }
+.dn-stage.is-failed .dn-count-label__cost { display: inline; }
+
+/* After a payment, don't ask the donor to pay again. */
+.dn-stage.is-done .dn-other { display: none; }
+
 .dn-success {
   position: absolute;
   inset: 0;
@@ -242,12 +423,14 @@ const donateSchema = {
   align-items: center;
   justify-content: center;
   gap: 16px;
+  padding: 40px var(--page-pad);
+  text-align: center;
   background: var(--color-lime);
   opacity: 0;
-  pointer-events: none;
-  transition: opacity 600ms;
+  visibility: hidden;
+  transition: opacity 600ms, visibility 0s 600ms;
 }
-.dn-success.is-shown { opacity: 1; pointer-events: auto; }
+.dn-success.is-shown { opacity: 1; visibility: visible; transition: opacity 600ms; }
 .dn-success__title {
   font-family: var(--font-display);
   font-weight: 300;
@@ -255,84 +438,25 @@ const donateSchema = {
   line-height: 1;
   letter-spacing: -0.04em;
   color: var(--color-ink);
+  margin: 0;
 }
 .dn-success__sub {
   font-family: var(--font-ui);
   font-size: clamp(0.85rem, 1.5vw, 1rem);
   color: var(--color-ink-soft);
   letter-spacing: 0.04em;
+  margin: 0;
 }
-
-/* Shown when Yoco bounces the donor back via failureUrl. Sand rather
-   than lime: the card was declined, but the donor did nothing wrong. */
-.dn-fail {
-  position: absolute;
-  inset: 0;
-  z-index: 21;
-  display: flex;
-  flex-direction: column;
+.dn-success__link {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 40px var(--page-pad);
-  text-align: center;
-  background: var(--color-bg-tint);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 400ms;
-}
-.dn-fail.is-shown { opacity: 1; pointer-events: auto; }
-.dn-fail:focus { outline: none; }
-.dn-fail__title {
-  font-family: var(--font-display);
-  font-weight: 300;
-  font-size: clamp(3rem, 10vw, 7rem);
-  line-height: 1;
-  letter-spacing: -0.04em;
-  color: var(--color-ink);
-}
-.dn-fail__sub {
-  font-family: var(--font-ui);
-  font-size: clamp(0.85rem, 1.5vw, 1rem);
-  line-height: 1.6;
-  color: var(--color-ink-soft);
-  letter-spacing: 0.04em;
-  max-width: 46ch;
-}
-.dn-fail__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
+  min-height: 44px;
   margin-top: 16px;
-}
-.dn-fail__btn {
   font-family: var(--font-ui);
   font-size: 14px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: lowercase;
-  padding: 16px 32px;
-  background: transparent;
   color: var(--color-ink);
-  border: 1px solid var(--color-ink);
-  transition: background 200ms, color 200ms, border-color 200ms;
-  cursor: pointer;
-}
-.dn-fail__btn:hover { background: var(--color-sand); }
-.dn-fail__btn--primary {
-  background: var(--color-ink);
-  color: var(--color-bg);
-}
-.dn-fail__btn--primary:hover {
-  background: var(--color-sage-deep);
-  border-color: var(--color-sage-deep);
-}
-
-@media (max-width: 640px) {
-  .dn-fail { padding: 40px var(--page-pad-mobile); }
-  .dn-fail__actions { flex-direction: column; align-self: stretch; }
-  .dn-fail__btn { width: 100%; }
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 /* Optional donor details: a step between the amount and Yoco.
@@ -419,8 +543,26 @@ const donateSchema = {
   justify-content: center;
   gap: 12px;
 }
+/* Outline button: "skip, stay anonymous". */
+.dn-fail__btn {
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  padding: 16px 32px;
+  background: transparent;
+  color: var(--color-ink);
+  border: 1px solid var(--color-ink);
+  transition: background 200ms, color 200ms, border-color 200ms;
+  cursor: pointer;
+}
+.dn-fail__btn:hover { background: var(--color-sand); }
 .dn-details__back {
-  margin-top: 24px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 16px;
   font-family: var(--font-ui);
   font-size: 13px;
   letter-spacing: 0.04em;
@@ -428,7 +570,7 @@ const donateSchema = {
   color: var(--color-ink-soft);
   background: none;
   border: 0;
-  padding: 8px 0;
+  padding: 0;
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -444,39 +586,62 @@ const donateSchema = {
   .dn-details__actions .dn-fail__btn { width: 100%; justify-content: center; }
 }
 
+/* ---- Phone stage (frame A1) ----
+   Top-aligned and free to scroll. The Yoco button and the other-ways row
+   must sit above the fold at 390×664. If they don't, shrink the count,
+   then the gaps; never the button. */
 @media (max-width: 640px) {
-  .dn-stage { padding: 80px var(--page-pad-mobile) 100px; }
-  .dn-controls { gap: 16px; }
-  .dn-slider-wrap { width: 140px; }
+  .dn-stage {
+    justify-content: flex-start;
+    padding: 72px var(--page-pad-mobile) 48px;
+  }
+  .dn-eyebrow { margin-bottom: 24px; }
+  .dn-human { margin-bottom: 24px; }
+  .dn-controls { align-self: stretch; gap: 16px; margin-bottom: 28px; }
+  .dn-slider-wrap { flex: 1; width: auto; }
+  .dn-cancelled { align-self: stretch; text-align: left; margin: -8px 0 12px; }
+  .dn-cta {
+    align-self: stretch;
+    width: 100%;
+    min-height: 56px;
+    padding: 0 20px;
+  }
+  .dn-cta__arrow { margin-left: auto; }
+  .dn-paynote { display: block; align-self: stretch; }
+  .dn-other {
+    align-self: stretch;
+    justify-content: flex-start;
+    margin-top: 20px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-rule);
+    font-size: 13px;
+  }
   .dn-note { display: none; }
+  .dn-failbox { width: 100%; }
+  .dn-success { padding-inline: var(--page-pad-mobile); }
 }
 
 /* ============================================================
-   SNAPSCAN — second rail, carried over from the original site
+   OTHER WAYS TO GIVE — SnapScan and bank transfer (frames A2, A5)
+   Both blocks are short, so both stay open.
    ============================================================ */
-.dn-snap {
-  background: var(--color-bg);
-  padding-block: 104px;
+.dn-give {
+  padding-block: var(--space-section);
   border-top: 1px solid var(--color-rule);
+  scroll-margin-top: 80px;
 }
-.dn-snap__inner {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 64px;
-  align-items: center;
-}
-.dn-snap__eyebrow { display: inline-block; margin-bottom: 24px; }
-.dn-snap__title {
+.dn-give__head { margin-bottom: 48px; }
+.dn-give__eyebrow { margin-bottom: 24px; }
+.dn-give__title {
   font-family: var(--font-display);
   font-weight: 300;
   font-size: clamp(1.75rem, 3.4vw, 2.75rem);
   line-height: 1.1;
   letter-spacing: -0.025em;
   color: var(--color-ink);
-  margin: 0 0 20px;
+  margin: 0 0 16px;
 }
-.dn-snap__lead,
-.dn-snap__closing {
+.dn-give__lead {
   font-family: var(--font-ui);
   font-size: 15px;
   line-height: 1.7;
@@ -484,54 +649,230 @@ const donateSchema = {
   margin: 0;
   max-width: 44ch;
 }
-.dn-snap__closing { margin-top: 12px; font-style: italic; color: var(--color-sage-deep); }
-.dn-snap__code {
+.dn-give__grid { display: grid; gap: 32px; }
+@media (min-width: 820px) {
+  .dn-give__grid { grid-template-columns: 1fr 1fr; gap: var(--space-split); }
+}
+
+/* A block starts on its rule. The desktop bar is 56px; the phone back
+   button ends at 68px. 80px clears both. */
+.dn-way {
+  border-top: 1px solid var(--color-rule);
+  padding-top: 24px;
+  scroll-margin-top: 80px;
+  min-width: 0;
+}
+.dn-way:focus { outline: none; }
+.dn-way__title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+  margin: 0 0 20px;
+}
+.dn-way__text {
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-ink-soft);
+  margin: 0;
+  max-width: 40ch;
+}
+.dn-way__help {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-ink-faint);
+  margin: 12px 0 0;
+}
+
+/* SnapScan: QR for mouse users, deep link for touch */
+.dn-snapway__touch { display: none; }
+.dn-snapway__qr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+.dn-snapway__code {
+  flex: none;
   background: #fff;
   padding: 18px;
   border: 1px solid var(--color-rule);
   line-height: 0;
 }
-.dn-snap__code img { width: 240px; height: auto; }
-@media (max-width: 820px) {
-  .dn-snap { padding-block: 72px; }
-  .dn-snap__inner { grid-template-columns: 1fr; gap: 40px; justify-items: start; }
-  .dn-snap__code img { width: 200px; }
+.dn-snapway__code :global(img) { width: 200px; height: auto; }
+.dn-snapway__scan { flex: 1 1 160px; }
+.dn-snapway__phone {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .dn-snapway__touch { display: block; }
+  .dn-snapway__qr { display: none; margin-top: 24px; }
+  .dn-snapway.is-qr .dn-snapway__qr { display: flex; }
+  .dn-snapway__phone,
+  .dn-snapway__scan .dn-way__help { display: none; }
+  .dn-snapway__more { margin-top: 4px; }
+}
+
+/* Bank transfer */
+.dn-eft { margin: 0; }
+.dn-eft__row {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--color-rule);
+}
+.dn-eft__row:first-child { border-top: 1px solid var(--color-rule); }
+.dn-eft__label {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--color-ink-faint);
+}
+.dn-eft__value {
+  margin: 0;
+  padding-block: 10px;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+.dn-eft__copycell { margin: 0; }
+.dn-copy {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0 0 8px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: right;
+  color: var(--color-sage-deep);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.dn-copy:hover { color: var(--color-ink); }
+.dn-eft__receipt { margin-top: 16px; }
+.dn-eft__receipt a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 640px) {
+  /* Label above value; the copy button keeps its own column so long
+     account names wrap instead of pushing it off-screen. */
+  .dn-eft__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    padding-block: 10px;
+  }
+  .dn-eft__label { grid-column: 1; grid-row: 1; }
+  .dn-eft__value { grid-column: 1; grid-row: 2; padding-block: 2px 0; }
+  .dn-eft__copycell { grid-column: 2; grid-row: 1 / span 2; }
+}
+
+.dn-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Focus rings in ink on every control. */
+.dn-viewport :focus-visible,
+.dn-give :focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+}
+
+/* Programmatic focus targets: the note title and the two blocks. */
+.dn-viewport .dn-failnote__title:focus-visible,
+.dn-give .dn-way:focus-visible { outline: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dn-fill { transition: none; }
 }
 </style>
 
 <div class="dn-viewport">
 <div class="dn-fill" id="dn-fill"></div>
 
-<main class="dn-stage">
+<main class="dn-stage" id="dn-stage">
   <div class="dn-eyebrow">fill a pencil case</div>
 
   <div class="dn-count-wrap">
     <div class="dn-count" id="dn-count">5</div>
-    <div class="dn-count-label">pencil cases</div>
+    <div class="dn-count-label">pencil cases<span class="dn-count-label__cost"> &middot; <span data-amount>R750</span></span></div>
   </div>
 
   <p class="dn-cost" id="dn-cost">R750</p>
   <p class="dn-human" id="dn-human">equips 5 children with stationery for the school year</p>
 
   <div class="dn-controls">
-    <button class="dn-btn" id="dn-dec" aria-label="decrease">&minus;</button>
+    <button class="dn-btn" id="dn-dec" type="button" aria-label="decrease">&minus;</button>
     <div class="dn-slider-wrap">
       <input class="dn-slider" id="dn-slider" type="range" min="1" max="50" value="5" aria-label="number of pencil cases">
-      <div class="dn-slider-ticks">
+      <div class="dn-slider-ticks" aria-hidden="true">
         <span class="dn-slider-tick">1</span>
         <span class="dn-slider-tick">10</span>
         <span class="dn-slider-tick">25</span>
         <span class="dn-slider-tick">50</span>
       </div>
     </div>
-    <button class="dn-btn" id="dn-inc" aria-label="increase">+</button>
+    <button class="dn-btn" id="dn-inc" type="button" aria-label="increase">+</button>
   </div>
+
+  <p class="dn-cancelled" id="dn-cancelled" aria-live="polite"></p>
 
   <button class="dn-cta" id="dn-cta" type="button">
     <span>donate</span>
     <span class="dn-cta__amount" id="dn-cta-amount">R750</span>
-    <span class="dn-cta__arrow">&rarr;</span>
+    <span class="dn-cta__arrow" aria-hidden="true">&rarr;</span>
   </button>
+
+  <p class="dn-paynote">card or Apple Pay &middot; secured by Yoco &middot; R150 per pencil case</p>
+
+  <nav class="dn-other" id="dn-other" aria-label="other ways to give">
+    <span class="dn-other__lead">or give by</span>
+    <a class="dn-other__link" href="#give-snapscan" data-goto="give-snapscan">SnapScan&nbsp;&darr;</a>
+    <a class="dn-other__link" href="#give-eft" data-goto="give-eft">bank transfer&nbsp;&darr;</a>
+  </nav>
+
+  <div class="dn-failbox" id="dn-failbox">
+    <div class="dn-failnote" role="alert">
+      <p class="dn-failnote__title" id="dn-fail-title" tabindex="-1">That didn&rsquo;t go through</p>
+      <p class="dn-failnote__body" id="dn-fail-sub"></p>
+    </div>
+    <div class="dn-failbox__actions">
+      <a class="dn-action dn-action--primary dn-only-touch" href={brand.snapscanUrl} data-snap-link>
+        <span>open SnapScan{SNAPSCAN_PREFILL && <span data-snap-amount> &middot; R750</span>}</span>
+        <span class="dn-action__arrow" aria-hidden="true">&nearr;</span>
+      </a>
+      <button class="dn-action dn-action--primary dn-only-mouse" id="dn-fail-snap" type="button">
+        <span>pay with SnapScan</span>
+        <span class="dn-action__arrow" aria-hidden="true">&darr;</span>
+      </button>
+      <button class="dn-action" id="dn-fail-eft" type="button">
+        <span>show bank details</span>
+        <span class="dn-action__arrow" aria-hidden="true">&darr;</span>
+      </button>
+    </div>
+    <button class="dn-textlink dn-failbox__retry" id="dn-fail-retry" type="button">try card again</button>
+  </div>
 </main>
 
 <div class="dn-note">R150 per pencil case &middot; 100% goes to the children</div>
@@ -564,30 +905,78 @@ const donateSchema = {
 
 <div class="dn-success" id="dn-success" aria-live="polite" aria-hidden="true">
   <p class="dn-success__title">thank you</p>
-  <p class="dn-success__sub" id="dn-success-sub">your pencil cases are on their way</p>
-</div>
-
-<div class="dn-fail" id="dn-fail" role="alert" aria-hidden="true" tabindex="-1">
-  <p class="dn-fail__title" id="dn-fail-title">no luck</p>
-  <p class="dn-fail__sub" id="dn-fail-sub">That payment didn&rsquo;t go through, and nothing was taken from your account. Card payments are giving us trouble at the moment &mdash; SnapScan is working perfectly if you&rsquo;d like to try that instead.</p>
-  <div class="dn-fail__actions">
-    <button type="button" class="dn-fail__btn dn-fail__btn--primary" id="dn-fail-snap">donate via snapscan</button>
-    <button type="button" class="dn-fail__btn" id="dn-fail-retry">try card again</button>
-  </div>
+  <p class="dn-success__sub" id="dn-success-sub">Your donation is on its way.</p>
+  <a class="dn-success__link" href={routes.impact}>see where they go &rarr;</a>
 </div>
 </div>
 
-<!-- SNAPSCAN — second rail, and the one the original site used -->
-<section class="dn-snap" id="dn-snap" aria-labelledby="dn-snap-title">
-  <div class="dn-snap__inner gd-rail">
-    <div class="dn-snap__copy">
-      <span class="gn-eyebrow dn-snap__eyebrow">another way to give</span>
-      <h2 class="dn-snap__title" id="dn-snap-title">or donate via snapscan<span class="gn-deg">.</span></h2>
-      <p class="dn-snap__lead">Please use the code below to donate via SnapScan.</p>
-      <p class="dn-snap__closing">Your support is SO appreciated.</p>
+<!-- OTHER WAYS TO GIVE — SnapScan and bank transfer. Never through the details step. -->
+<section
+  class="dn-give gd-rail"
+  id="give-other"
+  aria-labelledby="give-other-title"
+  data-snap-url={brand.snapscanUrl}
+  data-snap-prefill={SNAPSCAN_PREFILL ? 'true' : 'false'}
+>
+  <header class="dn-give__head">
+    <span class="gn-eyebrow dn-give__eyebrow">other ways to give</span>
+    <h2 class="dn-give__title" id="give-other-title">give <span data-amount>R750</span> another way<span class="gn-deg">.</span></h2>
+    <p class="dn-give__lead">Any amount helps. R150 fills one pencil case.</p>
+  </header>
+
+  <div class="dn-give__grid">
+    <div class="dn-way dn-snapway" id="give-snapscan" tabindex="-1">
+      <h3 class="dn-way__title">SnapScan</h3>
+
+      <div class="dn-snapway__touch">
+        <a class="dn-action dn-action--primary" href={brand.snapscanUrl} data-snap-link>
+          <span>open SnapScan{SNAPSCAN_PREFILL && <span data-snap-amount> &middot; R750</span>}</span>
+          <span class="dn-action__arrow" aria-hidden="true">&nearr;</span>
+        </a>
+        {!SNAPSCAN_PREFILL && <p class="dn-way__help">Enter <span data-amount>R750</span> in the app.</p>}
+        <button class="dn-textlink dn-snapway__more" id="dn-show-qr" type="button" aria-expanded="false" aria-controls="dn-qr">show QR code instead</button>
+      </div>
+
+      <div class="dn-snapway__qr" id="dn-qr">
+        <div class="dn-snapway__code">
+          <Image src={imgSnapScan} alt="SnapScan QR code for donating to green°" width={400} format="webp" />
+        </div>
+        <div class="dn-snapway__scan">
+          <p class="dn-way__text">Scan with the SnapScan app or your banking app.</p>
+          <p class="dn-way__help">Enter <span data-amount>R750</span> in the app.</p>
+          <a class="dn-textlink dn-snapway__phone" href={brand.snapscanUrl} data-snap-link>on your phone? open SnapScan</a>
+        </div>
+      </div>
     </div>
-    <div class="dn-snap__code">
-      <Image src={imgSnapScan} alt="SnapScan QR code for donating to green°" width={320} format="webp" />
+
+    <div class="dn-way" id="give-eft" tabindex="-1">
+      <h3 class="dn-way__title">bank transfer (EFT)</h3>
+      <dl class="dn-eft">
+        {eftRows.map((row) => (
+          <div class="dn-eft__row">
+            <dt class="dn-eft__label">{row.label}</dt>
+            <dd class="dn-eft__value" id={`dn-eft-${row.id}`}>{row.value}</dd>
+            {!isPlaceholder(row.value) && (
+              <dd class="dn-eft__copycell">
+                <button
+                  class="dn-copy"
+                  type="button"
+                  data-copy={row.numeric ? row.value.replace(/\s+/g, '') : row.value}
+                  data-copy-label={row.label}
+                  data-copy-target={`dn-eft-${row.id}`}
+                  aria-label={`copy ${row.label}`}
+                >copy</button>
+              </dd>
+            )}
+          </div>
+        ))}
+      </dl>
+      <p class="dn-way__text dn-eft__receipt">
+        For a receipt, email your proof of payment to {isPlaceholder(receiptEmail)
+          ? receiptEmail
+          : <a href={`mailto:${receiptEmail}`}>{receiptEmail}</a>}.
+      </p>
+      <p class="dn-sr" id="dn-copy-status" aria-live="polite"></p>
     </div>
   </div>
 </section>
@@ -597,6 +986,7 @@ const donateSchema = {
   var RATE = 150;
   var MAX  = 50;
 
+  var stageEl     = document.getElementById('dn-stage');
   var countEl     = document.getElementById('dn-count');
   var costEl      = document.getElementById('dn-cost');
   var humanEl     = document.getElementById('dn-human');
@@ -606,11 +996,12 @@ const donateSchema = {
   var incBtn      = document.getElementById('dn-inc');
   var ctaBtn      = document.getElementById('dn-cta');
   var ctaAmountEl = document.getElementById('dn-cta-amount');
+  var cancelledEl = document.getElementById('dn-cancelled');
   var successEl   = document.getElementById('dn-success');
   var successSub  = document.getElementById('dn-success-sub');
-  var failEl      = document.getElementById('dn-fail');
   var failTitle   = document.getElementById('dn-fail-title');
   var failSub     = document.getElementById('dn-fail-sub');
+  var giveEl      = document.getElementById('give-other');
   var detailsEl   = document.getElementById('dn-details');
   var nameInput   = document.getElementById('dn-name');
   var contactInput = document.getElementById('dn-contact');
@@ -620,14 +1011,39 @@ const donateSchema = {
   var skipBtn     = document.getElementById('dn-skip');
   var detailsOpen = false;
 
-  var FAIL_DECLINED = 'That payment didn\u2019t go through, and nothing was taken from your account. Card payments are giving us trouble at the moment \u2014 SnapScan is working perfectly if you\u2019d like to try that instead.';
+  var amountEls   = document.querySelectorAll('[data-amount]');
+  var snapLinks   = document.querySelectorAll('[data-snap-link]');
+  var snapAmounts = document.querySelectorAll('[data-snap-amount]');
+  var SNAP_URL     = giveEl.getAttribute('data-snap-url') || '';
+  var SNAP_PREFILL = giveEl.getAttribute('data-snap-prefill') === 'true';
 
+  var FAIL_DECLINED    = 'Nothing was taken from your account. You can try SnapScan or a bank transfer instead.';
+  var FAIL_UNAVAILABLE = 'Card payments aren’t available right now and nothing was taken. SnapScan and bank transfer still work.';
+  var FAIL_NO_REDIRECT = 'We couldn’t open the card payment page, so nothing was taken. Try again, or use SnapScan or a bank transfer.';
+
+  function each(list, fn) { Array.prototype.forEach.call(list || [], fn); }
+
+  function reducedMotion() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  /* Scroll to a block and hand it focus, so keyboard users land there too. */
+  function goTo(id) {
+    var target = document.getElementById(id);
+    if (!target) return;
+    target.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    if (target.focus) target.focus({ preventScroll: true });
+  }
+
+  /* Yoco failure: inline, in place of the button. The amount is kept. */
   function showFail(sub) {
-    failTitle.textContent = 'no luck';
-    if (sub) failSub.textContent = sub;
-    failEl.setAttribute('aria-hidden', 'false');
-    failEl.classList.add('is-shown');
-    failEl.focus();
+    failSub.textContent = sub;
+    stageEl.classList.add('is-failed');
+    failTitle.focus();
+  }
+
+  function hideFail() {
+    stageEl.classList.remove('is-failed');
   }
 
   var count = 5;
@@ -651,6 +1067,14 @@ const donateSchema = {
     costEl.textContent = fmt(cost);
     humanEl.textContent = humanLine(count);
     ctaAmountEl.textContent = fmt(cost);
+    each(amountEls, function (node) { node.textContent = fmt(cost); });
+
+    /* SNAPSCAN_PREFILL in the page frontmatter. Off: links stay bare. */
+    if (SNAP_PREFILL && SNAP_URL) {
+      var href = SNAP_URL + (SNAP_URL.indexOf('?') === -1 ? '?' : '&') + 'amount=' + (cost * 100);
+      each(snapLinks, function (a) { a.setAttribute('href', href); });
+      each(snapAmounts, function (node) { node.textContent = ' · ' + fmt(cost); });
+    }
 
     var fillPct = Math.round((count / MAX) * 100);
     fillEl.style.height = fillPct + '%';
@@ -714,7 +1138,7 @@ const donateSchema = {
     var name = nameInput.value.trim();
     var contact = contactInput.value.trim();
     if (contact && !contactLooksValid(contact)) {
-      setContactError('That doesn\u2019t look like an email or phone number. Fix it, or clear it to stay anonymous.');
+      setContactError('That doesn’t look like an email or phone number. Fix it, or clear it to stay anonymous.');
       contactInput.focus();
       return;
     }
@@ -756,6 +1180,8 @@ const donateSchema = {
              Keep the referrer: Yoco matches it against the verified domain.
              Do not switch this navigation to noreferrer. */
           var go = function () { window.location.replace(data.redirectUrl); };
+          /* So the amount (and the thank-you count) survives the trip to Yoco. */
+          try { sessionStorage.setItem('gd_count', String(count)); } catch (e) {}
           if (cleanAttempt(data.attemptId)) {
             try { sessionStorage.setItem('gd_attempt', data.attemptId); } catch (e) {}
             if (details) {
@@ -768,14 +1194,12 @@ const donateSchema = {
         }
         setLoading(false);
         closeDetails();
-        showFail(res.status === 503
-          ? 'Card payments are unavailable right now, and nothing was taken. SnapScan is working if you\u2019d like to give that way.'
-          : 'We couldn\u2019t open the card payment page, so nothing was taken. Please try again, or donate with SnapScan below.');
+        showFail(res.status === 503 ? FAIL_UNAVAILABLE : FAIL_NO_REDIRECT);
       })
       .catch(function () {
         setLoading(false);
         closeDetails();
-        showFail('We couldn\u2019t open the card payment page, so nothing was taken. Please try again, or donate with SnapScan below.');
+        showFail(FAIL_NO_REDIRECT);
       });
   }
 
@@ -809,19 +1233,28 @@ const donateSchema = {
     }).catch(function () {});
   }
 
+  /* The count saved before leaving for Yoco. Read once, then cleared. */
+  var savedCount = 0;
+  try {
+    savedCount = parseInt(sessionStorage.getItem('gd_count'), 10) || 0;
+    sessionStorage.removeItem('gd_count');
+  } catch (e) { savedCount = 0; }
+  var returning = params.get('donated') === 'true' || params.get('failed') === 'true' || params.get('cancelled') === 'true';
+  var restored = returning && savedCount >= 1 && savedCount <= MAX;
+  if (restored) update(savedCount);
+
   if (params.get('donated') === 'true') {
     fillEl.style.transition = 'none';
     fillEl.style.height = '100%';
-    successSub.textContent = 'your donation is on its way. thank you.';
+    if (!restored) successSub.textContent = 'Your donation is on its way.';
+    else if (count === 1) successSub.textContent = 'Your 1 pencil case is on its way.';
+    else successSub.textContent = 'Your ' + count + ' pencil cases are on their way.';
     successEl.setAttribute('aria-hidden', 'false');
     successEl.classList.add('is-shown');
+    stageEl.classList.add('is-done');
+    giveEl.hidden = true;
     recordReturn('success');
     history.replaceState(null, '', '/donate');
-  }
-
-  function hideFail() {
-    failEl.classList.remove('is-shown');
-    failEl.setAttribute('aria-hidden', 'true');
   }
 
   if (params.get('failed') === 'true') {
@@ -831,71 +1264,109 @@ const donateSchema = {
   }
 
   if (params.get('cancelled') === 'true') {
+    /* Also what an expired Yoco checkout looks like. Announce, don't move focus. */
+    setTimeout(function () { cancelledEl.textContent = 'No payment was made.'; }, 300);
     recordReturn('cancel');
     history.replaceState(null, '', window.location.pathname);
   }
 
-  document.getElementById('dn-fail-retry').addEventListener('click', hideFail);
-
-  document.getElementById('dn-fail-snap').addEventListener('click', function () {
+  document.getElementById('dn-fail-retry').addEventListener('click', function () {
     hideFail();
-    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    document.getElementById('dn-snap').scrollIntoView({
-      behavior: reduce ? 'auto' : 'smooth',
-      block: 'start',
+    ctaBtn.focus();
+  });
+  document.getElementById('dn-fail-snap').addEventListener('click', function () { goTo('give-snapscan'); });
+  document.getElementById('dn-fail-eft').addEventListener('click', function () { goTo('give-eft'); });
+
+  each(document.querySelectorAll('[data-goto]'), function (link) {
+    link.addEventListener('click', function (e) {
+      e.preventDefault();
+      goTo(link.getAttribute('data-goto'));
     });
   });
 
-  decBtn.addEventListener('click', function () { update(count - 1); });
-  incBtn.addEventListener('click', function () { update(count + 1); });
-
-  document.addEventListener('keydown', function (e) {
-    if (detailsOpen) {
-      if (e.key === 'Escape') { closeDetails(); ctaBtn.focus(); }
-      return;
-    }
-    if (e.key === 'ArrowUp'   || e.key === 'ArrowRight') { e.preventDefault(); update(count + 1); }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowLeft')  { e.preventDefault(); update(count - 1); }
+  /* Touch devices: the QR is for paying from a second phone, shown on request. */
+  var showQrBtn = document.getElementById('dn-show-qr');
+  var snapWay = document.getElementById('give-snapscan');
+  showQrBtn.addEventListener('click', function () {
+    var open = !snapWay.classList.contains('is-qr');
+    snapWay.classList.toggle('is-qr', open);
+    showQrBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    showQrBtn.textContent = open ? 'hide QR code' : 'show QR code instead';
   });
 
-  slider.addEventListener('input', function () {
-    update(parseInt(slider.value, 10), true);
+  /* Bank detail copy buttons (only rendered for real values). */
+  var copyStatus = document.getElementById('dn-copy-status');
+  function announce(message) {
+    copyStatus.textContent = '';
+    setTimeout(function () { copyStatus.textContent = message; }, 50);
+  }
+  each(document.querySelectorAll('[data-copy]'), function (btn) {
+    var timer;
+    btn.addEventListener('click', function () {
+      var value = btn.getAttribute('data-copy');
+      var label = btn.getAttribute('data-copy-label');
+      function copied() {
+        btn.textContent = 'copied';
+        announce(label + ' copied');
+        clearTimeout(timer);
+        timer = setTimeout(function () { btn.textContent = 'copy'; }, 2000);
+      }
+      function selectInstead() {
+        var node = document.getElementById(btn.getAttribute('data-copy-target'));
+        if (!node || !window.getSelection) return;
+        var range = document.createRange();
+        range.selectNodeContents(node);
+        var selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        announce(label + ' selected');
+      }
+      var clip = typeof navigator !== 'undefined' && navigator.clipboard;
+      if (clip && window.isSecureContext) clip.writeText(value).then(copied, selectInstead);
+      else selectInstead();
+    });
   });
 
-  var scrollAccum = 0;
-  var SCROLL_THRESHOLD = 60;
-  document.addEventListener('wheel', function (e) {
-    if (detailsOpen) return;
-    e.preventDefault();
-    scrollAccum += e.deltaY;
-    if (Math.abs(scrollAccum) >= SCROLL_THRESHOLD) {
-      update(count + (scrollAccum > 0 ? 1 : -1));
-      scrollAccum = 0;
-    }
-  }, { passive: false });
-
+  /* −/+ : one step per click (mouse, touch or keyboard); hold to repeat. */
   function holdRepeat(btn, dir) {
-    var timer, interval;
-    btn.addEventListener('mousedown', function () {
-      update(count + dir);
+    var timer, interval, repeated = false;
+    function start() {
+      repeated = false;
+      clearTimeout(timer);
+      clearInterval(interval);
       timer = setTimeout(function () {
+        repeated = true;
         interval = setInterval(function () { update(count + dir); }, 80);
       }, 500);
-    });
+    }
     function stop() { clearTimeout(timer); clearInterval(interval); }
+    btn.addEventListener('click', function () {
+      if (repeated) { repeated = false; return; }
+      update(count + dir);
+    });
+    btn.addEventListener('mousedown', start);
     btn.addEventListener('mouseup', stop);
     btn.addEventListener('mouseleave', stop);
     btn.addEventListener('touchstart', function (e) {
       e.preventDefault();
       update(count + dir);
-      timer = setTimeout(function () {
-        interval = setInterval(function () { update(count + dir); }, 80);
-      }, 500);
+      start();
     }, { passive: false });
     btn.addEventListener('touchend', stop);
+    btn.addEventListener('touchcancel', stop);
   }
   holdRepeat(incBtn, 1);
   holdRepeat(decBtn, -1);
+
+  /* Escape closes the details step. Arrow keys and the wheel belong to the
+     page; the range input handles its own arrows when it has focus. */
+  document.addEventListener('keydown', function (e) {
+    if (detailsOpen && e.key === 'Escape') { closeDetails(); ctaBtn.focus(); }
+  });
+
+  slider.addEventListener('input', function () {
+    update(parseInt(slider.value, 10), true);
+  });
 })();
 </script>
 
