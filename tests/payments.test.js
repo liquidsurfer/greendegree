@@ -820,7 +820,7 @@ describe('donate page', () => {
     assert.equal(page.el('dn-cta').disabled, false);
   });
 
-  it('?donated=true: thanks with the restored count and hides other ways to give', () => {
+  it('?donated=true: thanks with the restored count and hides other ways to donate', () => {
     const one = loadDonateScript({ search: '?donated=true', storage: { gd_count: '1' } });
     assert.equal(one.el('dn-success-sub').textContent, 'Your 1 pencil case is on its way.');
     assert.equal(one.el('give-other').hidden, true);

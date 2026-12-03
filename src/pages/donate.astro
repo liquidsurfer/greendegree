@@ -45,7 +45,7 @@ const donateSchema = {
    DONATE PAGE — one stage, three doors
    The pencil case calculator is the hero and card (Yoco) is the
    main door. SnapScan and bank transfer sit in "other ways to
-   give" below, and the amount follows the donor to each of them.
+   donate" below, and the amount follows the donor to each of them.
    The lime fills the calculator panel as generosity grows.
    ============================================================ */
 
@@ -279,7 +279,7 @@ const donateSchema = {
   text-align: left;
 }
 
-/* "or give by SnapScan ↓ bank transfer ↓" */
+/* "or donate by SnapScan ↓ bank transfer ↓" */
 .dn-other {
   display: flex;
   align-items: center;
@@ -316,7 +316,7 @@ const donateSchema = {
 }
 
 /* Shared buttons for SnapScan and bank transfer, in the failure state and
-   in "other ways to give". Text is written in case: "SnapScan" keeps its caps. */
+   in "other ways to donate". Text is written in case: "SnapScan" keeps its caps. */
 .dn-action {
   display: flex;
   align-items: center;
@@ -622,7 +622,7 @@ const donateSchema = {
 }
 
 /* ============================================================
-   OTHER WAYS TO GIVE — SnapScan and bank transfer (frames A2, A5)
+   OTHER WAYS TO DONATE — SnapScan and bank transfer (frames A2, A5)
    Both blocks are short, so both stay open.
    ============================================================ */
 .dn-give {
@@ -846,8 +846,8 @@ const donateSchema = {
 
   <p class="dn-paynote">card or Apple Pay &middot; secured by Yoco &middot; R150 per pencil case</p>
 
-  <nav class="dn-other" id="dn-other" aria-label="other ways to give">
-    <span class="dn-other__lead">or give by</span>
+  <nav class="dn-other" id="dn-other" aria-label="other ways to donate">
+    <span class="dn-other__lead">or donate by</span>
     <a class="dn-other__link" href="#give-snapscan" data-goto="give-snapscan">SnapScan&nbsp;&darr;</a>
     <a class="dn-other__link" href="#give-eft" data-goto="give-eft">bank transfer&nbsp;&darr;</a>
   </nav>
@@ -879,7 +879,7 @@ const donateSchema = {
 
 <form class="dn-details" id="dn-details" aria-hidden="true" aria-labelledby="dn-details-title" novalidate>
   <div class="dn-eyebrow">optional</div>
-  <h2 class="dn-details__title" id="dn-details-title">who&rsquo;s giving?</h2>
+  <h2 class="dn-details__title" id="dn-details-title">who&rsquo;s donating?</h2>
   <p class="dn-details__why">So we can say thank you or send you a receipt. Both are optional &mdash; leave them blank to stay anonymous. <a href="/privacy#donations">How we use your details</a>.</p>
   <div class="dn-details__fields">
     <div class="dn-field">
@@ -910,7 +910,7 @@ const donateSchema = {
 </div>
 </div>
 
-<!-- OTHER WAYS TO GIVE — SnapScan and bank transfer. Never through the details step. -->
+<!-- OTHER WAYS TO DONATE — SnapScan and bank transfer. Never through the details step. -->
 <section
   class="dn-give gd-rail"
   id="give-other"
@@ -919,8 +919,8 @@ const donateSchema = {
   data-snap-prefill={SNAPSCAN_PREFILL ? 'true' : 'false'}
 >
   <header class="dn-give__head">
-    <span class="gn-eyebrow dn-give__eyebrow">other ways to give</span>
-    <h2 class="dn-give__title" id="give-other-title">give <span data-amount>R750</span> another way<span class="gn-deg">.</span></h2>
+    <span class="gn-eyebrow dn-give__eyebrow">other ways to donate</span>
+    <h2 class="dn-give__title" id="give-other-title">donate <span data-amount>R750</span> another way<span class="gn-deg">.</span></h2>
     <p class="dn-give__lead">Any amount helps. R150 fills one pencil case.</p>
   </header>
 
