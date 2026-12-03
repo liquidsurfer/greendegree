@@ -49,6 +49,15 @@
      both when an element's edge has to meet the rail. */
   --optical-lsb-display: 0.034em;
   --optical-track-ui: 0.2em;
+  /* One vertical scale for the homepage's closing sections.
+     --space-section: top and bottom of every full section.
+     --space-band: slim rows (press bar).
+     --space-split: photo's inner edge to its text in a spread.
+     --space-stack: gap between items in a text column. */
+  --space-section: clamp(72px, 9vw, 128px);
+  --space-band: clamp(32px, 3.4vw, 48px);
+  --space-split: clamp(40px, 4.5vw, 64px);
+  --space-stack: 28px;
 }
 
 @media (max-width: 720px) {
@@ -187,6 +196,15 @@ img { display: block; }
   white-space: nowrap;
 }
 .g-bar__donate:hover { background: #d4ed3f; }
+/* The same pill at the phone FAB's size, for in-page donate buttons. */
+.g-bar__donate--lg {
+  display: inline-flex;
+  align-items: center;
+  height: 52px;
+  padding: 0 28px;
+  font-size: 13px;
+}
+.g-bar__donate:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
 @media (max-width: 820px) { .g-bar { display: none; } }
 
 /* ---- Mobile FABs ---- */
@@ -786,20 +804,21 @@ img { display: block; }
 
 /* ---- Invite ---- */
 
-.hp-invite { background: var(--color-bg); padding-block: 160px 140px; border-top: 1px solid var(--color-rule); }
-.hp-invite__inner { display: grid; gap: 48px; }
+/* Section padding and layout come from .hp-spread (index.astro). */
 .hp-invite__quote {
   font-family: var(--font-display);
   font-weight: 300;
-  font-size: clamp(2.5rem, 6vw, 5.5rem);
+  /* About 66px on five lines at 1440; the spread's column sets the measure. */
+  font-size: clamp(2.5rem, 4.6vw, 4.25rem);
   line-height: 1.02;
-  letter-spacing: -0.028em;
+  letter-spacing: -0.03em;
   color: var(--color-ink);
-  margin: 0;
-  max-width: 18ch;
+  margin: 0 0 0 calc(-1 * var(--optical-lsb-display));
   text-wrap: balance;
 }
-.hp-invite__quote .gn-deg { color: var(--color-lime); }
+/* Lime on cream is ~1.4:1, too faint at this size; sage-deep keeps the
+   brand green and passes. */
+.hp-invite__quote .gn-deg { color: var(--color-sage-deep); }
 .hp-invite__cta-row { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 8px; }
 .hp-invite__cta {
   font-family: var(--font-ui);
@@ -814,9 +833,6 @@ img { display: block; }
 .hp-invite__cta:hover { background: var(--color-ink); border-color: var(--color-ink); }
 .hp-invite__cta--ghost { background: transparent; color: var(--color-ink); border-color: var(--color-ink); }
 .hp-invite__cta--ghost:hover { background: var(--color-ink); color: var(--color-bg); }
-@media (max-width: 720px) {
-  .hp-invite { padding-block: 96px 80px; }
-}
 
 /* ---- Footer ---- */
 

@@ -172,55 +172,63 @@ const heroDeskQuery = '(min-width: 821px)';
   </div>
 </section>
 
+<!-- CLOSING SPREADS
+     Shop, equation and invitation share one layout (.hp-spread): photo
+     on one half, text on the other half of the rail, sides alternating
+     right, left, right. Photos bleed sideways to the screen edge but sit
+     inside the section padding, so every seam between sections is colour
+     only. Text sits on the photo's baseline. Phones: photo full width on
+     top, text on the gutter below. -->
+
 <!-- SHOP TEASER
      The online shop is closed for now, so this replaces the three collection
      tiles with a single coming-soon beat. The old tile markup is in git
      history (commit before this one) if the collections come back. -->
-<section class="hp-soon" id="collections" aria-labelledby="hp-soon-title">
-  <div class="hp-soon__inner gd-rail">
-    <div class="hp-soon__text">
-      <span class="gn-eyebrow">online shop</span>
-      <h2 class="hp-soon__title" id="hp-soon-title">shop coming soon<span class="gn-deg">.</span></h2>
-      <p class="hp-soon__lede">kites become beach bags. denim becomes jackets. parachutes become hand bags. our online shop is still coming together.</p>
-      <a class="hp-soon__dm" href={brand.social.instagramDmHref} target="_blank" rel="noopener noreferrer">dm us on insta →</a>
-    </div>
-    <div class="hp-soon__media">
+<section class="hp-soon hp-spread hp-spread--photo-right" id="collections" aria-labelledby="hp-soon-title">
+  <div class="hp-soon__inner hp-spread__grid">
+    <div class="hp-soon__media hp-spread__media">
       <Image
-        class="hp-soon__img"
+        class="hp-soon__img hp-spread__img"
         src={imgKiteTrio}
         alt="three kite-fabric cooler bags in orange, pink and blue"
-        width={1200}
-        widths={[480, 720, 960, 1200]}
-        sizes="(max-width: 820px) calc(100vw - 40px), 520px"
+        width={1600}
+        widths={[480, 720, 960, 1280, 1600]}
+        sizes="(max-width: 820px) 100vw, 50vw"
         format="webp"
         loading="lazy"
         decoding="async"
       />
     </div>
+    <div class="hp-soon__text hp-spread__text">
+      <span class="gn-eyebrow">online shop</span>
+      <h2 class="hp-soon__title" id="hp-soon-title">shop coming soon<span class="gn-deg">.</span></h2>
+      <p class="hp-soon__lede">kites become beach bags. denim becomes jackets. parachutes become hand bags. our online shop is still coming together.</p>
+      <a class="hp-soon__dm" href={brand.social.instagramDmHref} target="_blank" rel="noopener noreferrer">dm us on insta →</a>
+    </div>
   </div>
 </section>
 
 <!-- SEE THE IMPACT
-     The sum, literally: materials in, pencil cases out. Lime panel on the
-     rail, photo bleeding off the left edge (desktop) or the top (phones).
+     The sum, literally: materials in, pencil cases out. Lime field, photo
+     bleeding off the left edge (desktop) or full width on top (phones).
      Rows rise in on scroll where scroll-driven animation exists; static
      and fully visible everywhere else. -->
-<section class="hp-see" id="see-impact" aria-labelledby="hp-see-title">
-  <div class="hp-see__media">
-    <Image
-      class="hp-see__img"
-      src={imgFlatlay}
-      alt="denim pencil cases laid out with packs of crayons, pencils and stationery"
-      width={1600}
-      widths={[480, 720, 960, 1280, 1600]}
-      sizes="(max-width: 820px) 100vw, 50vw"
-      format="webp"
-      loading="lazy"
-      decoding="async"
-    />
-  </div>
-  <div class="hp-see__inner gd-rail">
-    <div class="hp-see__text">
+<section class="hp-see hp-spread hp-spread--photo-left" id="see-impact" aria-labelledby="hp-see-title">
+  <div class="hp-see__inner hp-spread__grid">
+    <div class="hp-see__media hp-spread__media">
+      <Image
+        class="hp-see__img hp-spread__img"
+        src={imgFlatlay}
+        alt="denim pencil cases laid out with packs of crayons, pencils and stationery"
+        width={1600}
+        widths={[480, 720, 960, 1280, 1600]}
+        sizes="(max-width: 820px) 100vw, 50vw"
+        format="webp"
+        loading="lazy"
+        decoding="async"
+      />
+    </div>
+    <div class="hp-see__text hp-spread__text">
       <span class="gn-eyebrow">the impact</span>
       <h2 class="hp-see__title" id="hp-see-title">see what it adds up to.</h2>
       <p class="hp-see__sum">
@@ -238,27 +246,30 @@ const heroDeskQuery = '(min-width: 821px)';
 </section>
 
 <!-- INVITE
-     No type over photos. The black-and-white classroom runs edge to edge
-     as a band; the sentence sits huge on solid cream below it. -->
-<section class="hp-invite" id="mission" aria-labelledby="hp-invite-title">
-  <div class="hp-invite__media">
-    <Image
-      class="hp-invite__img"
-      src={imgClassroom}
-      alt="children in a classroom holding up green° denim pencil cases"
-      width={2048}
-      widths={[640, 960, 1280, 1600, 2048]}
-      sizes="100vw"
-      format="webp"
-      loading="lazy"
-      decoding="async"
-    />
-  </div>
-  <div class="hp-invite__inner gd-rail">
-    <span class="gn-eyebrow">the invitation</span>
-    <h2 class="hp-invite__quote" id="hp-invite-title">we invite everyone to please join us, and become part of the green<span class="gn-deg">°</span> story.</h2>
-    <div class="hp-invite__cta-row">
-      <a class="hp-invite__cta" href={routes.donate}>donate</a>
+     No type over photos. The black-and-white classroom is the right half
+     of the spread; the sentence sits on its baseline on the left. Donate
+     is the nav's lime pill at the phone FAB's 52px height. -->
+<section class="hp-invite hp-spread hp-spread--photo-right" id="mission" aria-labelledby="hp-invite-title">
+  <div class="hp-invite__inner hp-spread__grid">
+    <div class="hp-invite__media hp-spread__media">
+      <Image
+        class="hp-invite__img hp-spread__img"
+        src={imgClassroom}
+        alt="children in a classroom holding up green° denim pencil cases"
+        width={1600}
+        widths={[480, 720, 960, 1280, 1600]}
+        sizes="(max-width: 820px) 100vw, 50vw"
+        format="webp"
+        loading="lazy"
+        decoding="async"
+      />
+    </div>
+    <div class="hp-invite__text hp-spread__text">
+      <span class="gn-eyebrow">the invitation</span>
+      <h2 class="hp-invite__quote" id="hp-invite-title">we invite everyone to please <span class="hp-mark">join us</span>, and become part of the green<span class="gn-deg">°</span> story.</h2>
+      <div class="hp-invite__cta-row">
+        <a class="g-bar__donate g-bar__donate--lg" href={routes.donate}>donate</a>
+      </div>
     </div>
   </div>
 </section>
@@ -954,18 +965,74 @@ const heroDeskQuery = '(min-width: 821px)';
 }
 
 /* ============================================================
-   SHOP TEASER — stands in for the collection tiles while the
-   online shop is closed. Cream ground, photo right on desktop,
-   photo first on phones. Left edge sits on the shared rail.
+   CLOSING SPREADS — one layout for shop, equation and invitation
+
+   Photo on one half, text on the other half of the rail. The grid's
+   outer columns are the gutters, so the rail columns land exactly on
+   .gd-rail and the photo's inner edge sits on the rail centre. Photos
+   bleed sideways to the viewport edge but never vertically: they stay
+   inside the section padding, so each seam is colour to colour. The
+   photo is absolutely placed inside its cell, so the text (with the
+   min-height floor) sets the height; text sits on the photo's baseline.
+   Every closing section's padding is --space-section; no 100svh.
    ============================================================ */
-.hp-soon { background: var(--color-bg); padding-block: 120px 128px; }
-.hp-soon__inner {
-  display: grid;
-  grid-template-columns: 1fr minmax(0, 520px);
-  gap: 72px;
-  align-items: center;
+.hp-spread {
+  position: relative;
+  background: var(--color-bg);
+  padding-block: var(--space-section);
+  overflow-x: clip;
 }
-.hp-soon__text { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
+.hp-spread__grid {
+  display: grid;
+  grid-template-columns:
+    [full-start] minmax(var(--gutter), 1fr)
+    [rail-start] minmax(0, calc(var(--content-max) / 2))
+    [mid]        minmax(0, calc(var(--content-max) / 2))
+    [rail-end]   minmax(var(--gutter), 1fr) [full-end];
+  min-height: clamp(480px, 44vw, 640px);
+}
+.hp-spread__media {
+  grid-row: 1;
+  position: relative;
+  overflow: hidden;
+  background: var(--photo);
+}
+.hp-spread__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hp-spread__text {
+  grid-row: 1;
+  align-self: end;
+  display: grid;
+  gap: var(--space-stack);
+  justify-items: start;
+  min-width: 0;
+}
+.hp-spread--photo-right .hp-spread__media { grid-column: mid / full-end; }
+.hp-spread--photo-right .hp-spread__text  { grid-column: rail-start / mid; padding-right: var(--space-split); }
+.hp-spread--photo-left  .hp-spread__media { grid-column: full-start / mid; }
+.hp-spread--photo-left  .hp-spread__text  { grid-column: mid / rail-end; padding-left: var(--space-split); }
+
+/* Phones: photo full width on top (square), text on the gutter below.
+   The section keeps --space-section top and bottom, so no photo
+   touches a seam. */
+@media (max-width: 820px) {
+  .hp-spread__grid { display: block; min-height: 0; }
+  .hp-spread__media { aspect-ratio: 1 / 1; margin-bottom: 40px; }
+  .hp-spread__text {
+    margin-inline: var(--gutter);
+    padding: 0 !important;
+  }
+}
+
+/* ============================================================
+   SHOP TEASER — stands in for the collection tiles while the
+   online shop is closed. Cream ground, photo right.
+   ============================================================ */
 .hp-soon__title {
   font-family: var(--font-display);
   font-weight: 300;
@@ -996,59 +1063,16 @@ const heroDeskQuery = '(min-width: 821px)';
 }
 .hp-soon__dm:hover { color: var(--color-sage-deep); border-color: var(--color-sage-deep); }
 .hp-soon__dm:focus-visible { outline: 2px solid var(--color-sage-deep); outline-offset: 4px; }
-.hp-soon__media { aspect-ratio: 4/5; overflow: hidden; background: var(--color-bg-tint); }
-.hp-soon__img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 60%; }
-
-@media (max-width: 820px) {
-  .hp-soon { padding-block: 72px 88px; }
-  .hp-soon__inner { grid-template-columns: 1fr; gap: 32px; }
-  .hp-soon__media { order: -1; aspect-ratio: 4/5; }
-  .hp-soon__text { gap: 20px; }
-}
+.hp-soon__img { object-position: 50% 72%; }
 
 /* ============================================================
    SEE THE IMPACT — the sum, literally
 
-   kites + denim + parachutes = pencil cases, on lime. Eyebrow, title,
-   sub, button and spacing are main's hp-see styles; the only new type
-   is the sum itself. Desktop: photo bleeding off the left edge, text
-   on the rail's right half (placed by grid column, so the DOM and
-   reading order are unchanged). Phones: photo edge to edge on top, the
-   lime panel below. No type ever sits on the photo.
+   kites + denim + parachutes = pencil cases, on lime. Photo left,
+   text on the rail's right half. No type ever sits on the photo.
    ============================================================ */
-.hp-see {
-  position: relative;
-  background: var(--color-lime);
-  overflow-x: clip;
-  min-height: 100vh;
-  min-height: 100svh;
-  display: flex;
-  align-items: center;
-  padding-block: 64px;
-}
-.hp-see__media {
-  position: absolute;
-  top: 0; left: 0; bottom: 0;
-  width: 50%;
-  background: var(--photo);
-}
-.hp-see__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 50%;
-}
-.hp-see__inner {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: 72px;
-}
-.hp-see__text {
-  grid-column: 2;
-  display: grid;
-  gap: 28px;
-  justify-items: start;
-}
+.hp-see { background: var(--color-lime); }
+.hp-see__img { object-position: 50% 50%; }
 /* The eyebrow's sage-deep would sit green-on-green here; ink instead.
    The rule is a ::after with its own background, so it needs the pair. */
 .hp-see .gn-eyebrow { color: var(--color-ink); }
@@ -1067,7 +1091,7 @@ const heroDeskQuery = '(min-width: 821px)';
 .hp-see__sum {
   font-family: var(--font-display);
   font-weight: 300;
-  font-size: clamp(3rem, 7vw, 5.25rem);
+  font-size: clamp(2.75rem, 6.2vw, 5.25rem);
   line-height: 1;
   letter-spacing: -0.028em;
   color: var(--color-ink);
@@ -1120,64 +1144,25 @@ const heroDeskQuery = '(min-width: 821px)';
   color: var(--color-ink);
 }
 @media (max-width: 820px) {
-  .hp-see {
-    display: block;
-    min-height: 0;
-    padding-block: 0 64px;
-  }
-  .hp-see__media {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 1 / 1;
-    max-height: 72svh;
-  }
-  .hp-see__inner { display: block; padding-top: 48px; }
   .hp-see__sum { font-size: clamp(2.75rem, 16vw, 5rem); }
-}
-@media (max-width: 720px) {
-  .hp-see { padding-block: 0 48px; }
 }
 
 /* ============================================================
-   INVITE — the classroom band, then the sentence on cream
+   INVITE — the sentence beside the classroom
 
-   Section, eyebrow, quote and button are main's .hp-invite styles in
-   global.css (its 160/140 and 96/80 padding, 48px gap). Here the
-   black-and-white classroom from main's version comes out from under
-   the type and runs edge to edge as a band above it.
+   Cream, classroom photo right. The quote's column sets its measure
+   (about five lines at 1440). "join us" carries Anne's highlighter.
+   Donate is the nav pill (.g-bar__donate--lg): pill means give.
    ============================================================ */
-.hp-invite { padding-top: 0; border-top: 0; }
-.hp-invite__media {
-  aspect-ratio: 21 / 9;
-  max-height: 80svh;
-  margin-bottom: 140px;
-  background: var(--photo);
-  overflow: hidden;
-}
-.hp-invite__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 35%;
-}
-/* Lime on cream is ~1.4:1, too faint at this size; sage-deep keeps the
-   brand green and passes. */
-.hp-invite__quote .gn-deg { color: var(--color-sage-deep); }
-/* Donate matches the site's other donate buttons: lime with ink text
-   (~9:1). Shared size and font come from .hp-invite__cta; this section only. */
-.hp-invite .hp-invite__cta {
-  background: var(--color-lime);
-  border-color: var(--color-lime);
-  color: var(--color-ink);
-}
-.hp-invite .hp-invite__cta:hover {
-  background: var(--color-ink);
-  border-color: var(--color-ink);
-  color: var(--color-bg);
-}
-@media (max-width: 720px) {
-  .hp-invite { padding-top: 0; }
-  .hp-invite__media { aspect-ratio: 4 / 3; margin-bottom: 80px; }
+.hp-invite__img { object-position: 72% 50%; }
+/* Highlighter: a lime band behind the lower half of the x-height. Ink
+   on lime is ~9:1, so the words stay fully legible. */
+.hp-mark {
+  white-space: nowrap;
+  padding-inline: 0.04em;
+  background: linear-gradient(transparent 62%, var(--color-lime) 62% 94%, transparent 94%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* Scroll-driven rise for the sum. Compositor-only (transform and
@@ -1236,19 +1221,21 @@ const heroDeskQuery = '(min-width: 821px)';
 }
 
 /* ============================================================
-   PRESS BAR
+   PRESS BAR — one rail-width hairline above it (cream meets cream).
+   No full-bleed rules; the footer's legal rule is the only other one.
    ============================================================ */
 .hp-press {
   background: var(--color-bg);
-  border-top: 1px solid var(--color-rule);
-  border-bottom: 1px solid var(--color-rule);
-  padding-block: 40px;
+  border: 0;
+  padding: 0;
 }
 .hp-press__inner {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 32px;
   flex-wrap: wrap;
+  border-top: 1px solid var(--color-rule);
+  padding-top: var(--space-band);
 }
 .hp-press__label {
   font-family: var(--font-ui);
@@ -1260,11 +1247,11 @@ const heroDeskQuery = '(min-width: 821px)';
   white-space: nowrap;
   flex-shrink: 0;
 }
-.hp-press__pubs { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.hp-press__pubs { display: flex; align-items: baseline; gap: 10px 24px; flex-wrap: wrap; }
 .hp-press__pub {
   font-family: var(--font-display);
   font-weight: 300;
-  font-size: clamp(0.9rem, 1.6vw, 1.25rem);
+  font-size: clamp(1.05rem, 1.6vw, 1.25rem);
   letter-spacing: -0.01em;
   color: var(--color-ink-soft);
   text-decoration: none;
@@ -1274,13 +1261,12 @@ const heroDeskQuery = '(min-width: 821px)';
 .hp-press__pub:hover { color: var(--color-ink); }
 .hp-press__sep { font-family: var(--font-ui); font-size: 12px; color: var(--color-rule); user-select: none; }
 @media (max-width: 640px) {
-  .hp-press { padding-block: 28px; }
-  .hp-press__inner { flex-direction: column; align-items: flex-start; gap: 16px; }
-  .hp-press__pubs { gap: 0; flex-direction: column; align-items: flex-start; }
-  .hp-press__pub { padding: 8px 0; border-bottom: 1px solid var(--color-rule); width: 100%; }
-  .hp-press__pub:last-child { border-bottom: 0; }
-  .hp-press__sep { display: none; }
+  .hp-press__inner { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .hp-press__pubs { gap: 4px 12px; }
 }
+/* Homepage only: the footer follows the press row on the same slim
+   scale. Other pages keep the footer's own padding. */
+:root.is-home .hp-foot { padding-top: calc(var(--space-band) * 2); }
 
 @media (prefers-reduced-motion: reduce) {
   .hp-hero-outer .hp-hero__eyebrow,
