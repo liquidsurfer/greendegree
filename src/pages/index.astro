@@ -1247,15 +1247,21 @@ const heroDeskQuery = '(min-width: 821px)';
   font-size: clamp(1.05rem, 1.6vw, 1.25rem);
   letter-spacing: -0.01em;
   color: var(--color-ink-soft);
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: var(--color-sage);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
   border: none;
   transition: color 160ms;
 }
 .hp-press__pub:hover { color: var(--color-ink); }
 .hp-press__sep { font-family: var(--font-ui); font-size: 12px; color: var(--color-rule); user-select: none; }
+/* Mobile: one publication per line, stacked. The separator dots only
+   make sense in the inline desktop row. */
 @media (max-width: 640px) {
   .hp-press__inner { flex-direction: column; align-items: flex-start; gap: 12px; }
-  .hp-press__pubs { gap: 4px 12px; }
+  .hp-press__pubs { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .hp-press__sep { display: none; }
 }
 /* Homepage only: the footer follows the press row on the same slim
    scale. Other pages keep the footer's own padding. */
@@ -1506,19 +1512,26 @@ const heroDeskQuery = '(min-width: 821px)';
 
 </script>
 
-<!-- The floating donate pill steps aside while the two closing sections
-     are on screen: they carry their own big buttons, and the pill would
-     sit on top of them. IntersectionObserver only, no scroll handler. -->
+<!-- The floating donate pill steps aside from the closing sections to the
+     end of the page: they carry their own big buttons, and the pill would
+     sit on top of them. One rule, "the top of #see-impact has come on
+     screen", so it stays tucked through the press bar, the footer and
+     iOS rubber-band overscroll (the section is still above the viewport
+     then). IntersectionObserver only, no scroll handler: every section
+     and the footer are observed purely as triggers, so a jump that skips
+     #see-impact entirely (status-bar tap to top, anchor link) still
+     re-checks where it sits. -->
 <script is:inline>
 (function () {
   if (!('IntersectionObserver' in window)) return;
   var root = document.documentElement;
-  var targets = ['see-impact', 'mission'].map(function (id) { return document.getElementById(id); }).filter(Boolean);
-  var visible = new Set();
-  var io = new IntersectionObserver(function (entries) {
-    entries.forEach(function (e) { e.isIntersecting ? visible.add(e.target) : visible.delete(e.target); });
-    root.classList.toggle('fab-tuck', visible.size > 0);
-  });
-  targets.forEach(function (t) { io.observe(t); });
+  var start = document.getElementById('see-impact');
+  if (!start) return;
+  function update() {
+    root.classList.toggle('fab-tuck', start.getBoundingClientRect().top < window.innerHeight);
+  }
+  var io = new IntersectionObserver(update);
+  document.querySelectorAll('section, footer').forEach(function (el) { io.observe(el); });
+  update();
 })();
 </script>
