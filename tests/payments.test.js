@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { onRequestPost as charge } from '../functions/api/charge.js';
@@ -100,7 +101,8 @@ describe('webhook summary', () => {
     assert.equal(JSON.stringify(paid).includes('Ada'), false);
 
     assert.equal(summariseWebhook({ type: 'checkout.expired', payload: { id: 'ch_abc', metadata: { attemptId: ATTEMPT } } }).status, 'abandoned');
-    assert.equal(summariseWebhook({ type: 'refund.succeeded', payload: {} }).kind, 'ignore');
+    assert.equal(summariseWebhook({ type: 'refund.succeeded', payload: {} }).kind, 'refund');
+    assert.equal(summariseWebhook({ type: 'charge.disputed', payload: {} }).kind, 'ignore');
   });
 });
 
@@ -383,6 +385,218 @@ describe('real ledger scenarios', () => {
   }
 });
 
+describe('edge cases from docs/yoco-behaviour.md', () => {
+  const PAYMENT = 'p_edge1';
+  const paid = (id, metadata = { attemptId: ATTEMPT, checkoutId: 'ch_abc' }, extra = {}) => ({
+    id,
+    type: 'payment.succeeded',
+    payload: { id: PAYMENT, amount: 15000, currency: 'ZAR', mode: 'live', status: 'succeeded', metadata, ...extra },
+  });
+  const expired = (id) => ({
+    id,
+    type: 'checkout.expired',
+    payload: { id: 'ch_abc', type: 'checkout', status: 'expired', amount: 15000, currency: 'ZAR', metadata: { attemptId: ATTEMPT } },
+  });
+  const refund = (type, id, amount, extra = {}) => ({
+    id: `evt_${id}`,
+    type,
+    payload: { id, type: 'refund', status: type === 'refund.succeeded' ? 'succeeded' : 'failed', amount, currency: 'ZAR', mode: 'live', metadata: { checkoutId: 'ch_abc' }, ...extra },
+  });
+  const confirmWith = async (db, signal, checkout) => {
+    globalThis.fetch = async () => jsonResponse({ id: 'ch_abc', amount: 15000, ...checkout });
+    const res = await confirm(post('https://greendegree.org/api/confirm', { attemptId: ATTEMPT, signal }, d1Env(db)));
+    return (await res.json()).status;
+  };
+  const succeededCents = (db) => db.rows.filter((r) => r.status === 'succeeded').reduce((sum, r) => sum + r.amount_cents - (r.refunded_cents || 0), 0);
+
+  it('(a) charge-time insert failed: payment.succeeded writes the row once, duplicates never double-count', async () => {
+    await quiet(async () => {
+      const db = createDb([], { failInsert: true });
+      globalThis.fetch = async () => jsonResponse({ id: 'ch_abc', redirectUrl: 'https://c.yoco.com/checkout/ch_abc', status: 'created', processingMode: 'live' });
+      const res = await charge(request({ amountInCents: 15000 }, { db }));
+      assert.equal(res.status, 200, 'donor still reaches Yoco');
+      const { attemptId } = await res.json();
+      assert.equal(db.rows.length, 0);
+
+      db.options.failInsert = false;
+      const event = paid('evt_rec', { attemptId, checkoutId: 'ch_abc' });
+      assert.equal((await sendWebhook(db, event)).status, 200);
+      assert.equal(db.rows.length, 1);
+      const row = db.rows[0];
+      assert.equal(row.attempt_id, attemptId);
+      assert.equal(row.checkout_id, 'ch_abc');
+      assert.equal(row.payment_id, PAYMENT);
+      assert.equal(row.amount_cents, 15000);
+      assert.equal(row.status, 'succeeded');
+      assert.equal(row.provider_status, 'completed');
+      assert.equal(row.processing_mode, 'live');
+      assert.equal(row.last_source, 'webhook');
+
+      // Same event redelivered, and a second event id for the same payment.
+      assert.equal((await sendWebhook(db, event)).status, 200);
+      assert.equal((await sendWebhook(db, paid('evt_rec2', { attemptId, checkoutId: 'ch_abc' }))).status, 200);
+      assert.equal(db.rows.length, 1);
+      assert.equal(succeededCents(db), 15000);
+    });
+  });
+
+  it('(a) a failed webhook-time insert is retried (503), then lands once', async () => {
+    await quiet(async () => {
+      const db = createDb([], { failInsert: true });
+      assert.equal((await sendWebhook(db, paid('evt_t'))).status, 503);
+      db.options.failInsert = false;
+      assert.equal((await sendWebhook(db, paid('evt_t'))).status, 200);
+      assert.equal(db.rows.length, 1);
+      assert.equal(db.rows[0].status, 'succeeded');
+    });
+  });
+
+  it('(a) metadata without attemptId: recovers it from the checkout, and skips checkouts that are not ours', async () => {
+    await quiet(async () => {
+      const db = createDb();
+      globalThis.fetch = async () => jsonResponse({ id: 'ch_abc', status: 'completed', externalId: ATTEMPT, metadata: { attemptId: ATTEMPT, source: 'greendegree.org' } });
+      assert.equal((await sendWebhook(db, paid('evt_m', { checkoutId: 'ch_abc' }))).status, 200);
+      assert.equal(db.rows.length, 1);
+      assert.equal(db.rows[0].attempt_id, ATTEMPT);
+
+      const other = createDb();
+      globalThis.fetch = async () => jsonResponse({ id: 'ch_abc', status: 'completed', metadata: { orderId: 'shop-1' } });
+      assert.equal((await sendWebhook(other, paid('evt_o', { checkoutId: 'ch_abc' }))).status, 200);
+      assert.equal(other.rows.length, 0);
+
+      const down = createDb();
+      globalThis.fetch = async () => { throw new Error('network'); };
+      assert.equal((await sendWebhook(down, paid('evt_d', { checkoutId: 'ch_abc' }))).status, 503, 'retry when we cannot tell');
+    });
+  });
+
+  it('(a) refuses to insert from an event with missing metadata, amount, or a non-ZAR currency', async () => {
+    await quiet(async () => {
+      for (const event of [
+        paid('evt_x1', undefined, { metadata: undefined }),
+        paid('evt_x2', undefined, { amount: undefined }),
+        paid('evt_x3', undefined, { currency: 'USD' }),
+        paid('evt_x4', undefined, { id: 'not-a-payment' }),
+      ]) {
+        const db = createDb();
+        assert.equal((await sendWebhook(db, event)).status, 200, event.id);
+        assert.equal(db.rows.length, 0, event.id);
+      }
+    });
+  });
+
+  it('a test-mode payment recovered from a webhook is marked test, so totals can leave it out', async () => {
+    await quiet(async () => {
+      const db = createDb();
+      await sendWebhook(db, paid('evt_test', undefined, { mode: 'test' }));
+      assert.equal(db.rows[0].processing_mode, 'test');
+    });
+  });
+
+  it('an unmatched expiry or failure is acknowledged, not retried for 28 hours', async () => {
+    await quiet(async () => {
+      const db = createDb();
+      assert.equal((await sendWebhook(db, expired('evt_e0'))).status, 200);
+      assert.equal(db.rows.length, 0);
+    });
+  });
+
+  it('webhook before the donor returns: the return does not change or duplicate the row', async () => {
+    const db = createDb([storedAttempt()]);
+    await sendWebhook(db, paid('evt_first'));
+    for (const [signal, status] of [['success', 'completed'], ['cancel', 'completed'], ['failure', 'processing']]) {
+      assert.equal(await confirmWith(db, signal, { status, paymentId: PAYMENT }), 'succeeded');
+    }
+    assert.equal(db.rows.length, 1);
+    assert.equal(db.rows[0].status, 'succeeded');
+  });
+
+  it('out of order: expiry after payment stays paid; payment after expiry becomes paid', async () => {
+    const paidFirst = createDb([storedAttempt()]);
+    await sendWebhook(paidFirst, paid('evt_p1'));
+    await sendWebhook(paidFirst, expired('evt_e1'));
+    assert.equal(paidFirst.rows[0].status, 'succeeded');
+    assert.equal(paidFirst.rows[0].provider_status, 'completed');
+
+    const expiredFirst = createDb([storedAttempt()]);
+    await sendWebhook(expiredFirst, expired('evt_e2'));
+    assert.equal(expiredFirst.rows[0].status, 'abandoned');
+    await sendWebhook(expiredFirst, paid('evt_p2'));
+    assert.equal(expiredFirst.rows[0].status, 'succeeded');
+  });
+
+  it('failed then retried on the same checkout ends succeeded', async () => {
+    const db = createDb([storedAttempt()]);
+    assert.equal(await confirmWith(db, 'failure', { status: 'started', paymentId: null }), 'failed');
+    await sendWebhook(db, paid('evt_retry'));
+    assert.equal(db.rows[0].status, 'succeeded');
+    assert.equal(db.rows[0].error_code, '');
+  });
+
+  it('cancel, then expiry, then a late payment', async () => {
+    const db = createDb([storedAttempt()]);
+    assert.equal(await confirmWith(db, 'cancel', { status: 'started', paymentId: null }), 'cancelled');
+    await sendWebhook(db, expired('evt_e3'));
+    assert.equal(db.rows[0].status, 'abandoned');
+    await sendWebhook(db, paid('evt_p3'));
+    assert.equal(db.rows[0].status, 'succeeded');
+  });
+
+  it('full refund: refunded_cents = amount, status stays succeeded, redelivery does not double it', async () => {
+    const db = createDb([storedAttempt({ status: 'succeeded' })]);
+    const event = refund('refund.succeeded', 'rf_1', 15000, { refundableAmount: 0 });
+    assert.equal((await sendWebhook(db, event)).status, 200);
+    assert.equal((await sendWebhook(db, event)).status, 200);
+    assert.equal(db.rows[0].refunded_cents, 15000);
+    assert.equal(db.rows[0].status, 'succeeded');
+    assert.match(db.rows[0].history, /refund_succeeded:rf_1 amount=15000 refundable=0/);
+    assert.equal(succeededCents(db), 0);
+  });
+
+  it('partial refunds add up, are capped at the amount, and a failed refund changes no money', async () => {
+    const db = createDb([storedAttempt({ status: 'succeeded' })]);
+    await sendWebhook(db, refund('refund.succeeded', 'rf_a', 5000));
+    await sendWebhook(db, refund('refund.failed', 'rf_b', 5000, { failureReason: 'Insufficient balance' }));
+    assert.equal(db.rows[0].refunded_cents, 5000);
+    assert.match(db.rows[0].history, /refund_failed:rf_b .*Insufficient balance/);
+    await sendWebhook(db, refund('refund.succeeded', 'rf_c', 5000));
+    assert.equal(db.rows[0].refunded_cents, 10000);
+    await sendWebhook(db, refund('refund.succeeded', 'rf_d', 9000));
+    assert.equal(db.rows[0].refunded_cents, 15000);
+    // A refund that failed, then succeeded under the same refund id, still counts.
+    const again = createDb([storedAttempt({ status: 'succeeded' })]);
+    await sendWebhook(again, refund('refund.failed', 'rf_e', 2000));
+    await sendWebhook(again, refund('refund.succeeded', 'rf_e', 2000));
+    assert.equal(again.rows[0].refunded_cents, 2000);
+  });
+
+  it('refund before migration 0002 is retried, and an unmatched refund is acknowledged', async () => {
+    await quiet(async () => {
+      const db = createDb([storedAttempt({ status: 'succeeded' })], { noRefundColumn: true });
+      assert.equal((await sendWebhook(db, refund('refund.succeeded', 'rf_m', 15000))).status, 503);
+      const none = createDb();
+      assert.equal((await sendWebhook(none, refund('refund.succeeded', 'rf_n', 15000))).status, 200);
+    });
+  });
+});
+
+describe('donate page', () => {
+  it('re-enables the donate button when Back restores the page from Yoco', () => {
+    const source = readFileSync(new URL('../src/pages/donate.astro', import.meta.url), 'utf8');
+    assert.match(source, /addEventListener\('pageshow', function \(\) \{ setLoading\(false\); \}\)/);
+  });
+});
+
+async function quiet(fn) {
+  const original = console.error;
+  console.error = () => {};
+  try {
+    await fn();
+  } finally {
+    console.error = original;
+  }
+}
+
 async function sendWebhook(db, event) {
   const rawKey = Buffer.from('test-webhook-secret-key!!');
   const secret = `whsec_${rawKey.toString('base64')}`;
@@ -415,12 +629,13 @@ function d1Env(db, extra = {}) {
   };
 }
 
-function createDb(seed = []) {
+function createDb(seed = [], options = {}) {
   const rows = seed.map((row) => ({ ...row }));
   const updates = [];
   return {
     rows,
     updates,
+    options,
     prepare(sql) {
       let binds = [];
       const statement = {
@@ -430,11 +645,26 @@ function createDb(seed = []) {
         },
         async run() {
           if (/^\s*INSERT/i.test(sql)) {
+            if (options.failInsert) throw new Error('D1_ERROR: simulated outage');
             const cols = sql.slice(sql.indexOf('(') + 1, sql.indexOf(')')).split(',').map((col) => col.trim());
             const row = {};
             cols.forEach((col, index) => { row[col] = binds[index]; });
+            // Same unique indexes as migration 0001.
+            const clash = rows.some((item) => item.tenant_id === row.tenant_id
+              && (item.attempt_id === row.attempt_id || (row.checkout_id && item.checkout_id === row.checkout_id)));
+            if (clash) throw new Error('D1_ERROR: UNIQUE constraint failed');
             rows.push(row);
             return { success: true };
+          }
+          if (/refunded_cents = MIN/.test(sql)) {
+            if (options.noRefundColumn) throw new Error('D1_ERROR: no such column: refunded_cents');
+            const [add, history, updatedAt, lastSource, id, tenantId, marker] = binds;
+            const row = rows.find((item) => item.id === id && item.tenant_id === tenantId);
+            if (!row || String(row.history || '').includes(marker)) return { success: true, meta: { changes: 0 } };
+            row.refunded_cents = Math.min(row.amount_cents, (row.refunded_cents || 0) + add);
+            Object.assign(row, { history, updated_at: updatedAt, last_source: lastSource });
+            updates.push({ refunded_cents: row.refunded_cents });
+            return { success: true, meta: { changes: 1 } };
           }
           if (/^\s*UPDATE/i.test(sql)) {
             const setPart = sql.slice(sql.toUpperCase().indexOf('SET') + 3, sql.toUpperCase().indexOf('WHERE'));
