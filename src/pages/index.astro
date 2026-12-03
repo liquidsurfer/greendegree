@@ -175,7 +175,7 @@ const heroDeskQuery = '(min-width: 821px)';
 <!-- CLOSING SPREADS
      Shop, equation and invitation share one layout (.hp-spread): photo
      on one half, text on the other half of the rail, sides alternating
-     right, left, right. Photos bleed sideways to the screen edge but sit
+     right, left, right. Photos stop on the rail edge (desktop) and sit
      inside the section padding, so every seam between sections is colour
      only. Text sits on the photo's baseline. Phones: photo full width on
      top, text on the gutter below. -->
@@ -210,7 +210,7 @@ const heroDeskQuery = '(min-width: 821px)';
 
 <!-- SEE THE IMPACT
      The sum, literally: materials in, pencil cases out. Lime field, photo
-     bleeding off the left edge (desktop) or full width on top (phones).
+     on the left half of the rail (desktop) or full width on top (phones).
      Rows rise in on scroll where scroll-driven animation exists; static
      and fully visible everywhere else. -->
 <section class="hp-see hp-spread hp-spread--photo-left" id="see-impact" aria-labelledby="hp-see-title">
@@ -970,8 +970,9 @@ const heroDeskQuery = '(min-width: 821px)';
    Photo on one half, text on the other half of the rail. The grid's
    outer columns are the gutters, so the rail columns land exactly on
    .gd-rail and the photo's inner edge sits on the rail centre. Photos
-   bleed sideways to the viewport edge but never vertically: they stay
-   inside the section padding, so each seam is colour to colour. The
+   stop on the rail edge, like everything else (only full-screen photos
+   run edge to edge), and stay inside the section padding, so each seam
+   is colour to colour. The
    photo is absolutely placed inside its cell, so the text (with the
    min-height floor) sets the height; text sits on the photo's baseline.
    Every closing section's padding is --space-section; no 100svh.
@@ -1012,9 +1013,9 @@ const heroDeskQuery = '(min-width: 821px)';
   justify-items: start;
   min-width: 0;
 }
-.hp-spread--photo-right .hp-spread__media { grid-column: mid / full-end; }
+.hp-spread--photo-right .hp-spread__media { grid-column: mid / rail-end; }
 .hp-spread--photo-right .hp-spread__text  { grid-column: rail-start / mid; padding-right: var(--space-split); }
-.hp-spread--photo-left  .hp-spread__media { grid-column: full-start / mid; }
+.hp-spread--photo-left  .hp-spread__media { grid-column: rail-start / mid; }
 .hp-spread--photo-left  .hp-spread__text  { grid-column: mid / rail-end; padding-left: var(--space-split); }
 
 /* Phones: photo full width on top (square), text on the gutter below.

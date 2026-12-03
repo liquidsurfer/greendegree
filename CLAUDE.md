@@ -26,6 +26,8 @@ All content edges — text, section headers, nav items, footers — must align t
 
 When writing CSS for any section, use `padding-inline: var(--page-pad)` (desktop) and `padding-inline: var(--page-pad-mobile)` (mobile) as the horizontal inset. Never hard-code pixel values that diverge from these tokens. Do not add `margin: 0 auto` with a narrow `max-width` on inner containers that would visually indent the content away from the page edge — constrain text width on individual elements (e.g. `max-width: 52ch` on `<p>`) instead.
 
+- **Everything sits on the rail; only full-screen photos (hero, transition, phone images) run edge to edge.** Text and in-section photos start and stop on `.gd-rail`'s edges; nothing else bleeds to the viewport.
+
 ## Design reference
 
 Prototype files are in `/Users/sam/Downloads/green-website/project/`. The primary design is `Homepage v7.html`. Match it pixel-faithfully — dimensions, colours and layout rules are all in the HTML/CSS source.
