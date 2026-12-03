@@ -439,28 +439,6 @@ img { display: block; }
   color: var(--color-bg);
   text-shadow: 0 1px 24px rgba(0,0,0,0.35);
 }
-.hp-hero__scroll-cue {
-  color: var(--color-bg);
-  display: flex;
-  align-self: flex-end;
-  flex-shrink: 0;
-  pointer-events: none;
-  transition: opacity 320ms ease;
-  opacity: 0.7;
-}
-.hp-hero__scroll-cue svg {
-  animation: hp-cue 2s ease-in-out infinite;
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.4));
-}
-:root.nav-revealed .hp-hero-outer .hp-hero__scroll-cue { opacity: 0 !important; pointer-events: none; }
-:root.menu-open .hp-hero__scroll-cue { visibility: hidden !important; pointer-events: none; }
-@keyframes hp-cue {
-  0%, 100% { transform: translateY(-4px); }
-  50%       { transform: translateY(4px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hp-hero__scroll-cue svg { animation: none; }
-}
 @media (max-width: 720px) {
   .hp-hero { height: 88vh; min-height: 520px; }
   /* The homepage hero is full screen. This beats the 88vh rule above,
@@ -472,10 +450,9 @@ img { display: block; }
     max-height: none;
   }
   .hp-hero__text { flex-direction: column; align-items: flex-start; gap: 12px; bottom: 120px; }
-  .hp-hero__scroll-cue { align-self: flex-end; }
 }
-/* Homepage phones: the text block, including the caption and the
-   scroll cue, sits above the donate pill. 100lvh - 100svh is the
+/* Homepage phones: the text block (caption and title) sits above
+   the donate pill. 100lvh - 100svh is the
    stable toolbar band, so the gap holds when the bar is showing and
    does not jump when it hides. */
 @media (max-width: 820px) {
