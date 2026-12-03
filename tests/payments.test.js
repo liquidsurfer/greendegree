@@ -261,6 +261,114 @@ describe('webhook endpoint', () => {
   });
 });
 
+describe('real ledger scenarios', () => {
+  const PAYMENT = 'p_live123';
+  const confirmWith = async (db, signal, checkout) => {
+    globalThis.fetch = async () => jsonResponse({ id: 'ch_abc', amount: 15000, ...checkout });
+    const res = await confirm(post('https://greendegree.org/api/confirm', { attemptId: ATTEMPT, signal }, d1Env(db)));
+    return (await res.json()).status;
+  };
+  const row = (db) => db.rows[0];
+
+  it('a payment id or an in-flight status is never success on its own', () => {
+    for (const status of ['started', 'processing', 'created']) {
+      assert.equal(outcomeFromReturn({ status, paymentId: PAYMENT }, 'success').status, '');
+      assert.equal(outcomeFromReturn({ status, paymentId: PAYMENT }, 'cancel').status, 'cancelled');
+    }
+    assert.equal(outcomeFromReturn({ paymentId: PAYMENT }, 'success').status, '');
+    assert.equal(outcomeFromReturn({ status: 'completed', paymentId: PAYMENT }, 'cancel').status, 'succeeded');
+    assert.equal(outcomeFromReturn(null, 'cancel').yocoStatus, '');
+  });
+
+  it('completed via return: succeeded, provider_status completed', async () => {
+    const db = createDb([storedAttempt()]);
+    assert.equal(await confirmWith(db, 'success', { status: 'completed', paymentId: PAYMENT }), 'succeeded');
+    assert.equal(row(db).status, 'succeeded');
+    assert.equal(row(db).provider_status, 'completed');
+    assert.equal(row(db).payment_id, PAYMENT);
+  });
+
+  it('completed via webhook: payment.succeeded marks the row succeeded', async () => {
+    const db = createDb([storedAttempt()]);
+    assert.equal((await sendWebhook(db, paidEvent('evt_a'))).status, 200);
+    assert.equal(row(db).status, 'succeeded');
+    assert.equal(row(db).provider_status, 'completed');
+    assert.equal(row(db).last_source, 'webhook');
+  });
+
+  it('go-back with a payment id and status processing ends cancelled, not succeeded', async () => {
+    const db = createDb([storedAttempt()]);
+    assert.equal(await confirmWith(db, 'cancel', { status: 'processing', paymentId: PAYMENT }), 'cancelled');
+    assert.equal(row(db).status, 'cancelled');
+    assert.equal(row(db).provider_status, 'processing');
+    assert.equal(row(db).last_source, 'return');
+  });
+
+  it('started and processing on a success return keep the row created', async () => {
+    for (const status of ['started', 'processing']) {
+      const db = createDb([storedAttempt()]);
+      assert.equal(await confirmWith(db, 'success', { status, paymentId: PAYMENT }), 'created');
+      assert.equal(row(db).status, 'created');
+      assert.equal(row(db).provider_status, status);
+      assert.equal(row(db).error_code, 'unconfirmed');
+    }
+  });
+
+  it('a late webhook upgrades created and cancelled rows to succeeded', async () => {
+    const db = createDb([storedAttempt()]);
+    await confirmWith(db, 'success', { status: 'processing', paymentId: PAYMENT });
+    assert.equal(row(db).status, 'created');
+    await sendWebhook(db, paidEvent('evt_late1'));
+    assert.equal(row(db).status, 'succeeded');
+    assert.equal(row(db).provider_status, 'completed');
+    assert.equal(row(db).error_code, '');
+
+    const backed = createDb([storedAttempt()]);
+    await confirmWith(backed, 'cancel', { status: 'processing', paymentId: PAYMENT });
+    assert.equal(row(backed).status, 'cancelled');
+    await sendWebhook(backed, paidEvent('evt_late2'));
+    assert.equal(row(backed).status, 'succeeded');
+  });
+
+  it('a cancel or failure after success stays succeeded and keeps provider_status', async () => {
+    const db = createDb([storedAttempt()]);
+    await sendWebhook(db, paidEvent('evt_paid'));
+    assert.equal(await confirmWith(db, 'cancel', { status: 'processing', paymentId: PAYMENT }), 'succeeded');
+    assert.equal(row(db).status, 'succeeded');
+    assert.equal(row(db).provider_status, 'completed');
+    await sendWebhook(db, { id: 'evt_fail', type: 'payment.failed', payload: { id: PAYMENT, status: 'failed', metadata: { attemptId: ATTEMPT } } });
+    assert.equal(row(db).status, 'succeeded');
+    assert.equal(row(db).provider_status, 'completed');
+  });
+
+  it('replays the live mix: R300 in, R150 cancelled, nothing failed', async () => {
+    const totals = { succeeded: 0, cancelled: 0, failed: 0, created: 0, abandoned: 0 };
+    const viaReturn = createDb([storedAttempt()]);
+    await confirmWith(viaReturn, 'success', { status: 'completed', paymentId: 'p_one' });
+    const viaWebhook = createDb([storedAttempt()]);
+    await confirmWith(viaWebhook, 'success', { status: 'processing', paymentId: 'p_two' });
+    await sendWebhook(viaWebhook, paidEvent('evt_two'));
+    const goBack = createDb([storedAttempt()]);
+    await confirmWith(goBack, 'cancel', { status: 'processing', paymentId: 'p_three' });
+    for (const db of [viaReturn, viaWebhook, goBack]) totals[row(db).status] += row(db).amount_cents;
+    assert.deepEqual(totals, { succeeded: 30000, cancelled: 15000, failed: 0, created: 0, abandoned: 0 });
+  });
+
+  function paidEvent(id) {
+    return {
+      id,
+      type: 'payment.succeeded',
+      payload: { id: PAYMENT, amount: 15000, currency: 'ZAR', mode: 'live', metadata: { attemptId: ATTEMPT, checkoutId: 'ch_abc' } },
+    };
+  }
+});
+
+async function sendWebhook(db, event) {
+  const rawKey = Buffer.from('test-webhook-secret-key!!');
+  const secret = `whsec_${rawKey.toString('base64')}`;
+  return webhook({ request: signedRequest(secret, rawKey, event), env: { ...d1Env(db), YOCO_WEBHOOK_SECRET: secret } });
+}
+
 function sign(rawKey, id, timestamp, body) {
   return createHmac('sha256', rawKey).update(`${id}.${timestamp}.${body}`).digest('base64');
 }
