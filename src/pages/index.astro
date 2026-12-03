@@ -96,62 +96,19 @@ const heroDeskQuery = '(min-width: 821px)';
   </div>
 </section>
 
-<!-- INTERACTIVE SENTENCE -->
-<section class="hp-diagram-outer" id="diagram">
-  <div class="hp-diagram-sticky">
-
-    <div class="hp-diagram-stage gd-rail">
-
-      <div class="hp-diagram-group hp-diagram-group--left" id="dgrp-sustainably" aria-label="sustainably — what it means">
-        <div class="hp-diagram-group-label">sustainably</div>
-        <div class="hp-diagram-node" style="transition-delay:0ms">recycle</div>
-        <div class="hp-diagram-node" style="transition-delay:60ms">create employment</div>
-        <div class="hp-diagram-node" style="transition-delay:120ms">up-skill local artisans</div>
-        <div class="hp-diagram-node" style="transition-delay:180ms">save materials from landfill</div>
-        <div class="hp-diagram-node" style="transition-delay:240ms">create unique lifestyle products from old fabrics</div>
-        <div class="hp-diagram-node" style="transition-delay:300ms">create awareness of the ecological crisis</div>
-      </div>
-
-      <div class="hp-diagram-center">
-        <p class="hp-diagram-sentence">
-          <span class="hp-word">we</span>
-          <button class="hp-diagram-kw hp-word" id="dkw-sustainably" data-group="sustainably">sustainably</button>
-          <button class="hp-diagram-kw hp-word" id="dkw-raise-funds" data-group="raise-funds">raise funds</button>
-          <button class="hp-diagram-kw hp-word" id="dkw-education" data-group="education">for education</button>
-          <span class="hp-word">in SA<span class="gn-deg">.</span></span>
-        </p>
-        <div class="hp-diagram-hint" id="diagram-hint">hover to explore</div>
-      </div>
-
-      <div class="hp-diagram-group hp-diagram-group--right" id="dgrp-raise-funds" aria-label="raise funds — how it works">
-        <div class="hp-diagram-group-label">raise funds</div>
-        <div class="hp-diagram-node" style="transition-delay:0ms">sales of bags fund stationery packs</div>
-        <div class="hp-diagram-node" style="transition-delay:80ms">100% of profits reach the children directly</div>
-      </div>
-
-      <div class="hp-diagram-group hp-diagram-group--bottom" id="dgrp-education" aria-label="education — the impact">
-        <div class="hp-diagram-group-label" style="text-align:center">education</div>
-        <div class="hp-diagram-node" style="transition-delay:0ms">
-          <span class="hp-diagram-node__num">3</span>
-          schools receive pencil cases &amp; stationery every year
-        </div>
-        <div class="hp-diagram-node" style="transition-delay:100ms">
-          <span class="hp-diagram-node__num">2,500</span>
-          children supported annually
-        </div>
-      </div>
-
-    </div>
-
-  </div>
-
-  <!-- PHONE: GOOD NEWS LOOP
-       Anne's sentence stays whole. Each keyword links to its step on
-       the loop below; the loop runs kites -> bags -> schools and back
-       to the start. Scroll-driven where supported, static otherwise. -->
+<!-- GOOD NEWS LOOP
+     Anne's sentence stays whole. Each keyword links to its step on the
+     loop: kites -> bags sold -> schools and back to the start. Phones get
+     a vertical track under the sentence; from 900px the sentence sits on
+     the left and the loop becomes a ring on the right, with the steps
+     placed around it. Scroll-driven where supported, fully drawn
+     otherwise. -->
+<section class="hp-good" id="good-news" aria-labelledby="hp-loop-title">
   <div class="hp-loop gd-rail">
-    <span class="gn-eyebrow">good news</span>
-    <h2 class="hp-loop__sentence">we <span class="hp-loop__kw hp-loop__kw--1">sustainably</span> <span class="hp-loop__kw hp-loop__kw--2">raise funds</span> for <span class="hp-loop__kw hp-loop__kw--3">education</span> in <span class="hp-loop__where">south africa</span><span class="gn-deg">.</span></h2>
+    <div class="hp-loop__copy">
+      <span class="gn-eyebrow">good news</span>
+      <h2 class="hp-loop__sentence" id="hp-loop-title">we <span class="hp-loop__kw hp-loop__kw--1">sustainably</span> <span class="hp-loop__kw hp-loop__kw--2">raise funds</span> for <span class="hp-loop__kw hp-loop__kw--3">education</span> in <span class="hp-loop__where">south africa</span><span class="gn-deg">.</span></h2>
+    </div>
     <div class="hp-loop__track">
       <svg class="hp-loop__turn hp-loop__turn--top" viewBox="0 0 24 14" width="24" height="14" aria-hidden="true" focusable="false">
         <path class="hp-loop__turn-base" d="M1 14A11 11 0 0 1 23 14" />
@@ -167,6 +124,20 @@ const heroDeskQuery = '(min-width: 821px)';
         <path class="hp-loop__turn-base" d="M23 0A11 11 0 0 1 1 0" />
         <path class="hp-loop__turn-draw" d="M23 0A11 11 0 0 1 1 0" pathLength="1" />
       </svg>
+      <!-- Desktop ring. Starts at 12 o'clock and runs clockwise through
+           the nodes at 12, 4 and 8. Decorative: the steps below carry
+           the words. -->
+      <svg class="hp-loop__ring" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
+        <circle class="hp-loop__ring-base" cx="200" cy="200" r="190" />
+        <path class="hp-loop__ring-draw" d="M200 10A190 190 0 1 1 199.99 10" pathLength="1" />
+        <circle class="hp-loop__ring-node" cx="200" cy="10" r="11" />
+        <circle class="hp-loop__ring-node" cx="364.54" cy="295" r="11" />
+        <circle class="hp-loop__ring-node" cx="35.46" cy="295" r="11" />
+        <circle class="hp-loop__ring-dot hp-loop__ring-dot--1" cx="200" cy="10" r="9.5" />
+        <circle class="hp-loop__ring-dot hp-loop__ring-dot--2" cx="364.54" cy="295" r="9.5" />
+        <circle class="hp-loop__ring-dot hp-loop__ring-dot--3" cx="35.46" cy="295" r="9.5" />
+      </svg>
+      <p class="hp-loop__figure"><span class="hp-loop__num">12,800+</span> <span class="hp-loop__cap">pencil cases handed out since december 2019.</span></p>
       <ol class="hp-loop__steps" role="list">
         <li class="hp-loop__step hp-loop__step--1">
           <span class="hp-loop__node" aria-hidden="true"></span>
@@ -189,24 +160,7 @@ const heroDeskQuery = '(min-width: 821px)';
       </ol>
     </div>
   </div>
-
 </section>
-
-<!-- LIME UNIT MOMENT -->
-<div class="hp-unit-outer" id="unit-outer">
-  <section class="hp-unit-lime">
-    <div class="hp-unit-fill" id="unit-fill"></div>
-    <div class="hp-unit-lime__inner gd-rail">
-      <p class="hp-unit-lime__line">every bag sold<span class="hp-unit-lime__eq">→</span>fills pencil cases.</p>
-      <p class="hp-unit-lime__sub">over 12,800+ pencil cases handed out since december 2019.</p>
-    </div>
-    <div class="hp-lime__cue" id="lime-cue" aria-hidden="true">
-      <svg viewBox="0 0 24 24" width="22" height="22" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 4v15m0 0l-6-6m6 6l6-6"/>
-      </svg>
-    </div>
-  </section>
-</div>
 
 <!-- PRODUCT HERO -->
 <section class="hp-transition" aria-hidden="false">
@@ -420,293 +374,183 @@ const heroDeskQuery = '(min-width: 821px)';
 }
 
 /* ============================================================
-   HERO — SCROLL JOURNEY
+   HERO — one screen of photo, then a tail that fades into cream
+
+   Every width uses the phone model now: a full-bleed photo one
+   screen tall plus a short tail (--hero-tail) below the fold, where
+   .hp-hero__fade dissolves it into --color-bg. Normal document
+   scroll: no sticky, no runway, no script. The phone and touch
+   overrides further down (search "Phones and touch") keep the
+   shipped phone hero exactly as it was.
+
+   Desktop: the fade starts at about 90% of the first screen, the
+   title is cream Fraunces 300 at up to ~9vw, bottom-left on the rail.
+   The intro fades in after 150ms. Optional scroll motion (image
+   settles from 1.06, text lifts and fades on exit) is further down,
+   CSS only; without it the hero is the same, just still.
    ============================================================ */
 .hp-hero-outer {
+  --hero-tail: 28vh;
   position: relative;
-  height: 280vh;
+  background: var(--color-bg);
 }
 .hp-hero-outer .hp-hero {
-  position: sticky;
-  top: 0;
-  max-height: 100vh;
-  height: 100vh;
-  z-index: 1;
+  height: calc(100vh + var(--hero-tail));
+  min-height: calc(620px + var(--hero-tail));
+  max-height: none;
+  background: var(--color-bg);
 }
-.hp-hero-outer .hp-hero__img {
-  transform: scale(1.07);
-}
-.hp-hero-outer .hp-hero__eyebrow {
-  opacity: 1;
-  animation: hp-hero-fadein 900ms var(--ease-out) 1.6s both;
-}
+.hp-hero-outer .hp-hero__eyebrow,
 .hp-hero-outer .hp-hero__title {
-  opacity: 1;
-  animation: hp-hero-fadein 1100ms var(--ease-out) 1.8s both;
+  animation: hp-hero-fadein 700ms var(--ease-out) 150ms both;
 }
 @keyframes hp-hero-fadein {
   from { opacity: 0; transform: translateY(10px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.hp-hero-outer .hp-hero__scroll-cue {
-  opacity: 0;
+/* Scrim for the headline only. It eases back to clear at the fold
+   so the cream fade below never turns muddy. */
+.hp-hero-outer .hp-hero__overlay {
+  bottom: var(--hero-tail);
+  background: linear-gradient(180deg,
+    rgba(0,0,0,0.18) 0%,
+    rgba(0,0,0,0) 22%,
+    rgba(0,0,0,0) 40%,
+    rgba(0,0,0,0.5) 78%,
+    rgba(0,0,0,0.3) 92%,
+    rgba(0,0,0,0) 100%);
+}
+.hp-hero-outer .hp-hero__fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--hero-tail) + 10vh);
+  pointer-events: none;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--color-bg) 0%, transparent) 0%,
+    color-mix(in srgb, var(--color-bg) 8%, transparent) 18%,
+    color-mix(in srgb, var(--color-bg) 30%, transparent) 38%,
+    color-mix(in srgb, var(--color-bg) 62%, transparent) 58%,
+    color-mix(in srgb, var(--color-bg) 88%, transparent) 78%,
+    var(--color-bg) 100%);
+}
+/* Bottom of the text block at 88% of the first screen. */
+.hp-hero-outer .hp-hero__text {
+  bottom: calc(var(--hero-tail) + 12vh);
+}
+/* The display size is desktop only: phones keep the shipped title. */
+@media not ((max-width: 820px) or ((hover: none) and (pointer: coarse))) {
+  .hp-hero-outer .hp-hero__title {
+    font-size: clamp(3.1rem, 9.2vw, 9.25rem);
+    line-height: 0.96;
+    letter-spacing: -0.035em;
+    max-width: 12ch;
+    margin-left: calc(-1 * var(--optical-lsb-display));
+  }
 }
 
 /* ============================================================
-   SENTENCE — INTERACTIVE SECTION (desktop)
-   ============================================================ */
-.hp-diagram-outer {
-  position: relative;
-  min-height: 100vh;
-  background: var(--color-bg-tint);
-}
-.hp-diagram-sticky {
-  position: relative;
-  min-height: 100vh;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding-top: 56px;
-}
-.hp-diagram-stage {
-  position: relative;
-  display: grid;
-  grid-template-columns: 260px 1fr 260px;
-  grid-template-rows: auto auto;
-  gap: 0 32px;
-  align-items: center;
-  z-index: 1;
-}
-.hp-diagram-center {
-  grid-column: 2;
-  grid-row: 1;
-  text-align: center;
-  padding: 32px 0;
-}
-.hp-diagram-sentence {
-  font-family: var(--font-display);
-  font-weight: 300;
-  font-size: clamp(2rem, 4.2vw, 3.5rem);
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-  color: var(--color-ink);
-  margin: 0;
-  text-wrap: balance;
-}
-.hp-diagram-kw {
-  display: inline;
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: none;
-  border-bottom: 1px solid var(--color-rule);
-  cursor: pointer;
-  padding: 0;
-  transition: color 240ms var(--ease-standard), border-color 240ms var(--ease-standard);
-  position: relative;
-}
-.hp-diagram-kw:hover {
-  color: var(--color-sage-deep);
-  border-bottom-color: var(--color-sage-deep);
-}
-.hp-diagram-kw.is-active {
-  color: var(--color-sage-deep);
-  border-bottom-color: var(--color-sage-deep);
-  border-bottom-width: 2px;
-}
-.hp-diagram-hint {
-  font-family: var(--font-ui);
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--color-ink-faint);
-  margin-top: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  transition: opacity 400ms;
-}
-.hp-diagram-hint::before,
-.hp-diagram-hint::after {
-  content: "";
-  display: inline-block;
-  width: 20px;
-  height: 1px;
-  background: currentColor;
-  animation: hp-cue 2.4s ease-in-out infinite;
-  transform-origin: center;
-}
-.hp-diagram-hint.is-hidden { opacity: 0; pointer-events: none; }
-.hp-diagram-group--left {
-  grid-column: 1;
-  grid-row: 1;
-  text-align: right;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  align-items: flex-end;
-}
-.hp-diagram-group--right {
-  grid-column: 3;
-  grid-row: 1;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  align-items: flex-start;
-}
-.hp-diagram-group--bottom {
-  grid-column: 2;
-  grid-row: 2;
-  text-align: center;
-  display: flex;
-  flex-direction: row;
-  gap: 40px;
-  justify-content: center;
-  padding-top: 32px;
-}
-.hp-diagram-group-label {
-  font-family: var(--font-ui);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--color-sage-deep);
-  margin-bottom: 16px;
-  opacity: 0;
-  transition: opacity 300ms var(--ease-standard);
-}
-.hp-diagram-node {
-  font-family: var(--font-ui);
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--color-ink-soft);
-  padding: 10px 0;
-  border-bottom: 1px solid var(--color-rule);
-  width: 100%;
-  opacity: 0;
-  transform: translateX(0);
-  transition: opacity 360ms var(--ease-out), transform 360ms var(--ease-out);
-}
-.hp-diagram-group--left .hp-diagram-node {
-  transform: translateX(12px);
-  text-align: right;
-}
-.hp-diagram-group--right .hp-diagram-node {
-  transform: translateX(-12px);
-  text-align: left;
-}
-.hp-diagram-group--bottom .hp-diagram-node {
-  transform: translateY(10px);
-  border-bottom: 0;
-  border-top: 1px solid var(--color-rule);
-  padding-top: 16px;
-  max-width: 180px;
-  text-align: center;
-  font-size: 14px;
-}
-.hp-diagram-node__num {
-  display: block;
-  font-family: var(--font-display);
-  font-weight: 300;
-  font-size: clamp(2rem, 4vw, 2.75rem);
-  letter-spacing: -0.04em;
-  color: var(--color-ink);
-  line-height: 1;
-  margin-bottom: 8px;
-}
-.hp-diagram-group.is-active .hp-diagram-group-label { opacity: 1; }
-.hp-diagram-group.is-active .hp-diagram-node {
-  opacity: 1;
-  transform: translate(0, 0);
-}
-.hp-word { display: inline-block; }
-.hp-diagram-kw.hp-word { display: inline-block; vertical-align: baseline; }
+   GOOD NEWS — THE LOOP
 
-/* ============================================================
-   GOOD NEWS — PHONE LOOP
+   Anne's sentence is always whole and always visible; the three
+   keywords are lime highlighter strokes, each linked to its step on
+   the loop: kites -> bags sold -> schools, and back to the start.
 
-   Phones and touch screens. Anne's sentence is always whole and
-   always visible; the three keywords are lime highlighter strokes
-   that link to their step. Below it, the loop: kites -> bags sold ->
-   schools down the inner rail, and back up the outer rail to the
-   start. The outer rail sits on the page rail, so the loop's left
-   edge aligns with the text above.
+   Phones (below 900px): the loop is a vertical track under the
+   sentence. The outer rail sits on the page rail, so the loop's left
+   edge aligns with the text above. Geometry: stroke 1.5px. Outer
+   rail centred on x=1, inner rail on x=23 (an 11px turn radius).
+   Nodes are 14px, centred on the inner rail and on the first line of
+   each label (y=8).
+
+   900px and up: a 6fr/5fr grid. The sentence sits on the left; on
+   the right the loop is a ring with nodes at 12, 4 and 8 o'clock,
+   step one above it, steps three and two below it, and the pencil
+   case count in the centre. No sticky, no runway, no script.
 
    The base state is the finished state: every keyword highlighted,
    every node lit, every line shown, the loop fully drawn. That is
    what browsers without scroll-driven animations, and anyone who
    prefers reduced motion, see. The motion below only adds a "from".
-
-   Breakpoint: 860px, not the site's 820px, because the desktop
-   three-column diagram overflows below 861px. Nothing here depends on
-   the 820px menu button, so the two can differ safely. Touch screens
-   of any width get the loop too, since the desktop version needs
-   hover. This query must match the hover gate in the script.
-
-   Geometry: stroke 1.5px. Outer rail centred on x=1, inner rail on
-   x=23 (an 11px turn radius). Nodes are 14px, centred on the inner
-   rail and on the first line of each label (y=8).
    ============================================================ */
-.hp-loop { display: none; }
-@media (max-width: 860px), ((hover: none) and (pointer: coarse)) {
-  .hp-diagram-outer {
-    min-height: 0;
-    padding-block: 72px 88px;
-  }
-  .hp-diagram-sticky { display: none; }
-  .hp-loop { display: block; }
+.hp-good { background: var(--color-bg-tint); }
+
+.hp-loop__sentence {
+  font-family: var(--font-display);
+  font-weight: 300;
+  color: var(--color-ink);
+}
+.hp-loop__kw {
+  position: relative;
+  z-index: 0;
+  display: inline-block;
+  white-space: nowrap;
+  color: inherit;
+}
+/* Highlighter stroke under the lower half of the word. Ink on lime
+   keeps the word readable; lime type on cream would not be. */
+.hp-loop__kw::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  bottom: 0.1em;
+  height: 0.4em;
+  background: var(--color-lime);
+  transform-origin: left center;
+}
+/* The where: plain, legible, a quiet underline. */
+.hp-loop__where {
+  white-space: nowrap;
+  text-decoration-line: underline;
+  text-decoration-color: var(--color-sage);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+}
+.hp-loop__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hp-loop__label {
+  display: block;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-sage-deep);
+}
+.hp-loop__line {
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-ink-soft);
+  margin: 6px 0 0;
+  max-width: 34ch;
+  text-wrap: pretty;
+}
+/* Ring and count are desktop only. */
+.hp-loop__ring,
+.hp-loop__figure { display: none; }
+
+@media (max-width: 899px) {
+  .hp-good { padding-block: 72px 88px; }
 
   .hp-loop__sentence {
-    font-family: var(--font-display);
-    font-weight: 300;
     font-size: clamp(2rem, 9vw, 3rem);
     line-height: 1.12;
     letter-spacing: -0.028em;
-    color: var(--color-ink);
     margin: 20px 0 0;
     max-width: 14ch;
-  }
-  .hp-loop__kw {
-    position: relative;
-    z-index: 0;
-    display: inline-block;
-    white-space: nowrap;
-    color: inherit;
-  }
-  /* Highlighter stroke under the lower half of the word. Ink on lime
-     keeps the word readable; lime type on cream would not be. */
-  .hp-loop__kw::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    left: 0;
-    right: 0;
-    bottom: 0.1em;
-    height: 0.4em;
-    background: var(--color-lime);
-    transform-origin: left center;
-  }
-  /* The where: plain, legible, a quiet underline. */
-  .hp-loop__where {
-    white-space: nowrap;
-    text-decoration-line: underline;
-    text-decoration-color: var(--color-sage);
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.16em;
   }
 
   .hp-loop__track {
     position: relative;
     margin-top: 48px;
-  }
-  .hp-loop__steps {
-    list-style: none;
-    margin: 0;
-    padding: 0;
   }
   .hp-loop__step {
     position: relative;
@@ -751,26 +595,6 @@ const heroDeskQuery = '(min-width: 821px)';
     inset: 1.5px;
     border-radius: 50%;
     background: var(--color-lime);
-  }
-
-  .hp-loop__label {
-    display: block;
-    font-family: var(--font-ui);
-    font-size: 10px;
-    font-weight: 500;
-    line-height: 16px;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: var(--color-sage-deep);
-  }
-  .hp-loop__line {
-    font-family: var(--font-ui);
-    font-size: 15px;
-    line-height: 1.5;
-    color: var(--color-ink-soft);
-    margin: 6px 0 0;
-    max-width: 34ch;
-    text-wrap: pretty;
   }
 
   /* Return path: bottom turn, outer rail up, top turn into node one. */
@@ -818,14 +642,121 @@ const heroDeskQuery = '(min-width: 821px)';
   }
 }
 
-/* Scroll-driven reveal. Each step has its own view timeline, shared
-   up to the section with timeline-scope so the keyword in the sentence
-   lights with its node. Step N lights as it rises from the bottom of
-   the screen to about two-thirds up, then draws the line to the next
-   node. After step three, the loop closes back to the start, early
-   enough that the top turn draws clear of the menu button on a 640px
-   screen.
-   Transform, opacity and stroke-dashoffset only. */
+/* Desktop ring. Step one is centred over the top node; steps three
+   and two sit under the ring on their own side, so no text ever
+   crosses the stroke. The ring is drawn at 1.5px (track) and 2px
+   (drawn) at its largest size. */
+@media (min-width: 900px) {
+  .hp-good { padding-block: 128px 144px; }
+  .hp-loop {
+    display: grid;
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+    column-gap: 64px;
+    align-items: center;
+  }
+  .hp-loop__sentence {
+    font-size: clamp(2.4rem, 9vw, 5.75rem);
+    line-height: 1.06;
+    letter-spacing: -0.03em;
+    margin: 20px 0 0 calc(-1 * var(--optical-lsb-display));
+    max-width: 12ch;
+  }
+
+  .hp-loop__turn,
+  .hp-loop__rail,
+  .hp-loop__node,
+  .hp-loop__seg { display: none; }
+
+  .hp-loop__track {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 24px;
+    width: 100%;
+    max-width: 500px;
+    justify-self: end;
+  }
+  /* The steps join the track's grid; role="list" on the <ol> keeps
+     its list semantics. */
+  .hp-loop__steps { display: contents; }
+  .hp-loop__step--1 {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    justify-self: center;
+    text-align: center;
+    max-width: 30ch;
+    margin-bottom: 20px;
+  }
+  .hp-loop__step--1 .hp-loop__line { margin-inline: auto; }
+  .hp-loop__step--3 { grid-row: 3; grid-column: 1; }
+  .hp-loop__step--2 { grid-row: 3; grid-column: 2; text-align: right; }
+  .hp-loop__step--2 .hp-loop__line { margin-left: auto; }
+  .hp-loop__step--2,
+  .hp-loop__step--3 { margin-top: 24px; }
+  .hp-loop__line { font-size: 14px; max-width: 26ch; }
+
+  .hp-loop__ring,
+  .hp-loop__figure {
+    display: block;
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .hp-loop__ring {
+    width: 88%;
+    height: auto;
+    aspect-ratio: 1;
+    justify-self: center;
+    overflow: visible;
+  }
+  .hp-loop__ring-base {
+    fill: none;
+    stroke: var(--color-rule);
+    stroke-width: 1.5;
+  }
+  .hp-loop__ring-draw {
+    fill: none;
+    stroke: var(--color-ink);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+  .hp-loop__ring-node {
+    fill: var(--color-bg-tint);
+    stroke: var(--color-ink);
+    stroke-width: 2;
+  }
+  .hp-loop__ring-dot {
+    fill: var(--color-lime);
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .hp-loop__figure {
+    align-self: center;
+    justify-self: center;
+    margin: 0;
+    text-align: center;
+  }
+  .hp-loop__num {
+    display: block;
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-size: clamp(3rem, 5vw, 4.75rem);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--color-ink);
+  }
+  .hp-loop__cap {
+    display: block;
+    font-family: var(--font-ui);
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--color-ink-soft);
+    max-width: 18ch;
+    margin: 8px auto 0;
+  }
+}
+
+/* Scroll-driven reveal. Transform, opacity and stroke-dashoffset only. */
 @keyframes hp-loop-swash {
   from { transform: scaleX(0); }
   to   { transform: scaleX(1); }
@@ -854,8 +785,16 @@ const heroDeskQuery = '(min-width: 821px)';
   from { opacity: 0; }
   to   { opacity: 1; }
 }
+
+/* Phones: each step has its own view timeline, shared up to the
+   section with timeline-scope so the keyword in the sentence lights
+   with its node. Step N lights as it rises from the bottom of the
+   screen to about two-thirds up, then draws the line to the next
+   node. After step three, the loop closes back to the start, early
+   enough that the top turn draws clear of the menu button on a 640px
+   screen. */
 @supports (animation-timeline: view()) and (timeline-scope: none) {
-  @media (max-width: 860px), ((hover: none) and (pointer: coarse)) {
+  @media (max-width: 899px) {
     @media (prefers-reduced-motion: no-preference) {
       .hp-loop { timeline-scope: --hp-loop-1, --hp-loop-2, --hp-loop-3; }
       .hp-loop__step--1 { view-timeline: --hp-loop-1 block; }
@@ -924,62 +863,43 @@ const heroDeskQuery = '(min-width: 821px)';
   }
 }
 
-/* ============================================================
-   UNIT LIME — sticky fill (260vh runway, nav-offset text)
-   ============================================================ */
-.hp-unit-lime {
-  background: var(--color-ink);
-  padding-block: 88px;
+/* Desktop: one view timeline on the section. Keyword N, node N and
+   step N light together at cover 22%, 34% and 46%; the ring draws
+   from 22% to 60%, so it reaches each node as that node lights and
+   closes the loop while the top node is still on screen. */
+@supports (animation-timeline: view()) {
+  @media (min-width: 900px) {
+    @media (prefers-reduced-motion: no-preference) {
+      .hp-good { view-timeline: --hp-ring block; }
+
+      .hp-loop__kw::before,
+      .hp-loop__ring-dot,
+      .hp-loop__ring-draw,
+      .hp-loop__step {
+        animation-duration: auto;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: --hp-ring;
+      }
+      .hp-loop__kw::before { animation-name: hp-loop-swash; }
+      .hp-loop__ring-dot   { animation-name: hp-loop-pop; }
+      .hp-loop__step       { animation-name: hp-loop-label; }
+      .hp-loop__ring-draw {
+        animation-name: hp-loop-dash;
+        animation-range: cover 22% cover 60%;
+      }
+      .hp-loop__kw--1::before,
+      .hp-loop__ring-dot--1,
+      .hp-loop__step--1 { animation-range: cover 22% cover 30%; }
+      .hp-loop__kw--2::before,
+      .hp-loop__ring-dot--2,
+      .hp-loop__step--2 { animation-range: cover 34% cover 42%; }
+      .hp-loop__kw--3::before,
+      .hp-loop__ring-dot--3,
+      .hp-loop__step--3 { animation-range: cover 46% cover 54%; }
+    }
+  }
 }
-.hp-unit-lime__line {
-  font-family: var(--font-display);
-  font-weight: 300;
-  font-size: clamp(2.25rem, 6vw, 5rem);
-  line-height: 1.05;
-  letter-spacing: -0.028em;
-  color: var(--color-bg);
-  margin: 0;
-}
-.hp-unit-lime__eq { font-style: italic; padding: 0 6px; }
-.hp-unit-lime__sub {
-  font-family: var(--font-ui);
-  font-size: 13px;
-  font-style: italic;
-  color: rgba(232,225,203,0.6);
-  margin: 0;
-  letter-spacing: 0.04em;
-}
-.hp-unit-outer {
-  position: relative;
-  height: 260vh;
-}
-.hp-unit-outer .hp-unit-lime {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  overflow: hidden;
-  display: flex;
-  align-items: flex-start;
-  padding: 0;
-}
-.hp-unit-fill {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 100%;
-  background: var(--color-lime);
-  transform: scaleY(0);
-  transform-origin: bottom center;
-  z-index: 0;
-}
-.hp-unit-outer .hp-unit-lime__inner {
-  position: relative;
-  z-index: 1;
-  padding-top: 136px;
-  padding-bottom: 0;
-}
-.hp-unit-lime__sub { margin-top: 32px; }
 
 /* ============================================================
    TRANSITION / PRODUCT HERO (fullscreen override)
@@ -1150,6 +1070,16 @@ const heroDeskQuery = '(min-width: 821px)';
   color: var(--color-ink);
   margin: 0 0 0 calc(-1 * var(--optical-lsb-display));
 }
+/* On desktop the title steps down to a secondary serif line, so the
+   sum is the one loud thing. Phones keep the shipped size. */
+@media (min-width: 821px) {
+  .hp-see__title {
+    font-size: clamp(1.5rem, 2.4vw, 2rem);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+}
 .hp-see__row { display: block; }
 .hp-see__term { display: inline-block; }
 /* Operators: ink discs with a lime glyph, sized off the sum's em. */
@@ -1275,10 +1205,9 @@ const heroDeskQuery = '(min-width: 821px)';
 }
 
 /* ============================================================
-   OPTIONAL FLOURISH — pending Sam's call. Self-contained.
-   The stamp: "pencil cases" set on a tilted ink block that lands
-   with a small bounce. To remove, delete this whole block;
-   "pencil cases" then sets as plain type like the other terms.
+   THE STAMP — the page's one stamp, on the result of the sum.
+   "pencil cases" set on an ink block at -2deg that lands with a
+   small bounce. Nothing else on the homepage gets a stamp.
    ============================================================ */
 .hp-see__result {
   display: inline-block;
@@ -1302,7 +1231,6 @@ const heroDeskQuery = '(min-width: 821px)';
     }
   }
 }
-/* ---- end OPTIONAL FLOURISHES ---- */
 
 /* ============================================================
    PRESS BAR
@@ -1351,73 +1279,35 @@ const heroDeskQuery = '(min-width: 821px)';
   .hp-press__sep { display: none; }
 }
 
-/* ============================================================
-   LIME FILLER SCROLL CUE
-   ============================================================ */
-.hp-lime__cue {
-  position: absolute;
-  bottom: 28px;
-  right: max(var(--gutter), calc((100% - var(--content-max)) / 2));
-  color: rgba(232, 225, 203, 0.55);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 400ms ease;
-  z-index: 2;
-}
-.hp-lime__cue svg {
-  animation: hp-cue 2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-}
-@media (max-width: 820px) {
-  .hp-lime__cue { bottom: 80px; }
-}
-/* The pane is 100lvh on phones, so lift the cue clear of the toolbar. */
-@supports (height: 1lvh) {
-  @media (max-width: 820px), ((hover: none) and (pointer: coarse)) {
-    .hp-lime__cue { bottom: calc(100lvh - 100svh + 28px); }
-  }
-}
-
-/* The fill and the cue follow the scroll on the compositor where the
-   browser supports scroll-driven animations (Chrome, Edge, Safari 26).
-   Nothing runs on the main thread, so the green can't lag behind the
-   finger. Other browsers use the script fallback below. */
-@keyframes gd-unit-fill {
-  from { transform: scaleY(0); }
-  to   { transform: scaleY(1); }
-}
-@keyframes gd-unit-cue {
-  0%   { opacity: 0; }
-  5%   { opacity: 1; }
-  90%  { opacity: 1; }
-  95%  { opacity: 0; }
-  100% { opacity: 0; }
-}
-@supports (animation-timeline: view()) {
-  .hp-unit-outer { view-timeline: --gd-unit block; }
-  .hp-unit-fill,
-  .hp-lime__cue {
-    animation-timing-function: linear;
-    animation-fill-mode: both;
-    animation-duration: auto;
-    animation-timeline: --gd-unit;
-    animation-range: contain 0% contain 100%;
-  }
-  .hp-unit-fill { animation-name: gd-unit-fill; }
-  .hp-lime__cue { animation-name: gd-unit-cue; transition: none; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .hp-lime__cue svg,
-  .hp-diagram-hint::before,
-  .hp-diagram-hint::after,
   .hp-hero-outer .hp-hero__eyebrow,
   .hp-hero-outer .hp-hero__title { animation: none; }
 }
 
 /* ============================================================
-   PRODUCT HERO — parallax image
+   PRODUCT HERO — the photo settles as it scrolls in
+
+   Desktop only, as before. Scale 1.12 -> 1 while the section rises
+   from the bottom of the screen to the top. Compositor-only, no
+   script; still where unsupported or with reduced motion.
    ============================================================ */
 .hp-transition__img {
   transform-origin: center;
+}
+@keyframes gd-trans-settle {
+  from { transform: scale(1.12); }
+  to   { transform: scale(1); }
+}
+@supports (animation-timeline: view()) {
+  @media not ((max-width: 820px) or ((hover: none) and (pointer: coarse))) {
+    @media (prefers-reduced-motion: no-preference) {
+      .hp-transition__img {
+        animation: gd-trans-settle linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 100%;
+      }
+    }
+  }
 }
 
 /* Phones and touch: a full-bleed photo that melts into the page.
@@ -1428,9 +1318,7 @@ const heroDeskQuery = '(min-width: 821px)';
    cream of the process section, so there is no edge and no card.
    Normal document scroll, no sticky, no runway, no script. lvh does
    not change when the Safari toolbar shows or hides, so nothing jumps.
-   Desktop (fine pointer, wider than 820px) keeps the sticky journey
-   above. This query must match the matchMedia gate in the scroll
-   script. */
+   Desktop uses the same model with its own sizes (see HERO above). */
 @media (max-width: 820px), ((hover: none) and (pointer: coarse)) {
   .hp-hero-outer {
     --hero-tail: 34vh;
@@ -1496,40 +1384,10 @@ const heroDeskQuery = '(min-width: 821px)';
   }
   .hp-hero-outer .hp-hero__scroll-cue { opacity: 0.7; }
 
-  /* The lime runway stays. lvh is the screen with the address bar
-     collapsed and, like svh, it never changes as the bar moves. A 100svh
-     pane left a dark band under the green whenever the bar collapsed, so
-     the fill never reached the bottom of the screen. With lvh the pane
-     always covers the whole screen and runs behind the toolbar. */
-  .hp-unit-outer {
-    height: 260vh;
-    height: 260lvh;
-    background: var(--color-ink);
-  }
-  .hp-unit-outer .hp-unit-lime {
-    position: sticky;
-    top: 0;
-    height: 100vh;
-    height: 100lvh;
-    padding: 0;
-    overflow: hidden;
-  }
-  /* Clear of the menu button (16px + 52px + the top safe area), with
-     room to breathe. */
-  .hp-unit-outer .hp-unit-lime__inner {
-    padding-top: calc(112px + env(safe-area-inset-top, 0px));
-  }
-
   .hp-transition {
     height: 100vh;
     height: 100svh;
   }
-}
-
-/* The fade element only exists on phones. */
-.hp-hero__fade { display: none; }
-@media (max-width: 820px), ((hover: none) and (pointer: coarse)) {
-  .hp-hero-outer .hp-hero__fade { display: block; }
 }
 
 /* Phone hero motion, where scroll-driven animations exist and motion
@@ -1576,336 +1434,37 @@ const heroDeskQuery = '(min-width: 821px)';
     }
   }
 }
+
+/* Desktop hero motion, same idea, quieter: the photo settles from
+   1.06 to 1 and sinks a little as the hero leaves; the headline lifts
+   and fades on the same curve as on phones. */
+@keyframes gd-hero-settle {
+  from { transform: scale(1.06); }
+  to   { transform: scale(1) translateY(8%); }
+}
+@supports (animation-timeline: view()) {
+  @media not ((max-width: 820px) or ((hover: none) and (pointer: coarse))) {
+    @media (prefers-reduced-motion: no-preference) {
+      .hp-hero-outer .hp-hero { view-timeline: --gd-hero block; }
+      .hp-hero-outer .hp-hero__img,
+      .hp-hero-outer .hp-hero__text {
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-duration: auto;
+        animation-timeline: --gd-hero;
+        animation-range: contain 0% exit 100%;
+      }
+      .hp-hero-outer .hp-hero__img {
+        animation-name: gd-hero-settle;
+        will-change: transform;
+      }
+      .hp-hero-outer .hp-hero__text { animation-name: gd-hero-text-out; }
+    }
+  }
+}
 </style>
 
 <script is:inline>
-/* ============================================================
-   SKIP INTRO — jump to zoomed state when arriving via nav.
-   Desktop only: phones have a static hero, so the flag is just
-   cleared there. The media query matches the simple-hero CSS.
-   ============================================================ */
-(function () {
-  if (!sessionStorage.getItem('gd-skip-intro')) return;
-  sessionStorage.removeItem('gd-skip-intro');
-  if (window.matchMedia('(max-width: 820px), ((hover: none) and (pointer: coarse))').matches) return;
-  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-  document.documentElement.classList.add('nav-revealed');
-  /* kill the fade-in animation so text appears instantly */
-  ['hp-hero__eyebrow', 'hp-hero__title'].forEach(function (cls) {
-    var el = document.querySelector('.hp-hero-outer .' + cls);
-    if (el) { el.style.animation = 'none'; el.style.opacity = '1'; el.style.transform = 'translateY(0)'; }
-  });
-  var outer = document.getElementById('hero-outer');
-  if (!outer) return;
-  requestAnimationFrame(function () {
-    var to = (outer.offsetHeight - window.innerHeight) * 0.68;
-    if (to > 0) window.scrollTo(0, Math.round(to));
-  });
-})();
-
-/* ============================================================
-   SCROLL JOURNEY
-
-   The sticky hero, photo zoom and product parallax run only on a
-   desktop. Phones keep a static hero. The lime fill runs on both:
-   progress comes from the runway's own box, never window.innerHeight,
-   and writes are coalesced onto one animation frame. Crossing the
-   breakpoint detaches the listeners and clears inline styles.
-   The media query matches the simple-hero CSS above.
-   ============================================================ */
-(function () {
-  var simpleQuery = window.matchMedia('(max-width: 820px), ((hover: none) and (pointer: coarse))');
-
-  var outer   = document.getElementById('hero-outer');
-  var hero    = outer && outer.querySelector('.hp-hero');
-  var img     = outer && outer.querySelector('.hp-hero__img');
-  var overlay = outer && outer.querySelector('.hp-hero__overlay');
-  var cue     = outer && outer.querySelector('.hp-hero__scroll-cue');
-  var text    = outer && outer.querySelector('.hp-hero__text');
-
-  var unitOuter = document.getElementById('unit-outer');
-  var unitPane  = unitOuter && unitOuter.querySelector('.hp-unit-lime');
-  var fill      = document.getElementById('unit-fill');
-  var limeCue   = document.getElementById('lime-cue');
-  /* The lime fill is pure CSS where scroll-driven animations exist. */
-  var cssFill   = !!(window.CSS && CSS.supports && CSS.supports('animation-timeline: view()'));
-
-  var trans    = document.querySelector('.hp-transition');
-  var transImg = trans && trans.querySelector('.hp-transition__img');
-
-  var running = false;
-  var generation = 0;
-  var cleanups = [];
-
-  function reduced() {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
-
-  function resetInline() {
-    if (img) img.style.transform = '';
-    if (overlay) overlay.style.background = '';
-    if (cue) cue.style.opacity = '';
-    if (text) text.style.transform = '';
-    if (fill) fill.style.transform = '';
-    if (limeCue) limeCue.style.opacity = '';
-    if (transImg) transImg.style.transform = '';
-  }
-
-  function stop() {
-    generation++;
-    running = false;
-    cleanups.forEach(function (fn) { fn(); });
-    cleanups = [];
-    resetInline();
-  }
-
-  function start() {
-    if (running || simpleQuery.matches) return;
-    if (!outer || !hero || !img || !overlay) return;
-    running = true;
-    var gen = generation;
-    function alive() { return gen === generation; }
-
-    var jobs = [];
-    var queued = false;
-    var listening = false;
-    function schedule() {
-      if (!alive() || queued) return;
-      queued = true;
-      requestAnimationFrame(function () {
-        queued = false;
-        if (!alive()) return;
-        for (var i = 0; i < jobs.length; i++) jobs[i].read();
-        for (var i = 0; i < jobs.length; i++) jobs[i].write();
-      });
-    }
-    function listen() {
-      if (listening) return;
-      listening = true;
-      window.addEventListener('scroll', schedule, { passive: true });
-      if (window.visualViewport) {
-        window.visualViewport.addEventListener('scroll', schedule, { passive: true });
-      }
-      cleanups.push(function () {
-        window.removeEventListener('scroll', schedule);
-        if (window.visualViewport) {
-          window.visualViewport.removeEventListener('scroll', schedule);
-        }
-      });
-    }
-
-    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-    function prog(p, a, b)    { return clamp((p - a) / (b - a), 0, 1); }
-    function lerp(a, b, t)    { return a + (b - a) * t; }
-    function ease(t)          { return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t; }
-
-    var metrics = { scrollable: 1, pane: 0, textH: 0 };
-    function measure() {
-      var paneH = hero.offsetHeight;
-      var textH = text ? text.offsetHeight : 0;
-      var scrollable = Math.max(1, outer.offsetHeight - paneH);
-      var changed = paneH !== metrics.pane || textH !== metrics.textH || scrollable !== metrics.scrollable;
-      metrics.pane = paneH;
-      metrics.textH = textH;
-      metrics.scrollable = scrollable;
-      return changed;
-    }
-    measure();
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(function () { if (alive() && measure()) paint(); });
-    }
-    if (window.ResizeObserver) {
-      var ro = new ResizeObserver(function () { if (alive() && measure()) schedule(); });
-      ro.observe(hero);
-      ro.observe(outer);
-      if (text) ro.observe(text);
-      cleanups.push(function () { ro.disconnect(); });
-    }
-
-    var cueReady = false;
-    var state = { top: 0 };
-    var lastScale = '';
-    var lastGrad = '';
-    var lastCue = '';
-    var lastText = '';
-    var job = {
-      read: function () { state.top = outer.getBoundingClientRect().top; },
-      write: function () {
-        var p = clamp(-state.top / metrics.scrollable, 0, 1);
-
-        var scale = 'scale(' + lerp(1.07, 1.0, ease(prog(p, 0, 0.4))) + ')';
-        if (scale !== lastScale) { img.style.transform = scale; lastScale = scale; }
-
-        var oa = lerp(0.6, 0.2, ease(prog(p, 0, 0.35)));
-        var grad = 'linear-gradient(180deg,rgba(0,0,0,' + oa + ') 0%,rgba(0,0,0,0) 30%,rgba(0,0,0,0) 55%,rgba(0,0,0,' + (oa + 0.35) + ') 100%)';
-        if (grad !== lastGrad) { overlay.style.background = grad; lastGrad = grad; }
-
-        if (cue && cueReady) {
-          var co = 1 - ease(prog(p, 0, 0.18));
-          if (co !== lastCue) { cue.style.opacity = co; lastCue = co; }
-        }
-
-        if (text) {
-          var rp = ease(prog(p, 0, 1.0));
-          var ty = 'translateY(-' + (rp * Math.max(0, metrics.pane - metrics.textH)) + 'px)';
-          if (ty !== lastText) { text.style.transform = ty; lastText = ty; }
-        }
-      }
-    };
-    function paint() { job.read(); job.write(); }
-    paint();
-
-    if (reduced()) {
-      if (cue) cue.style.opacity = '1';
-      return;
-    }
-
-    var cueTimer = setTimeout(function () {
-      if (!alive()) return;
-      cueReady = true;
-      schedule();
-    }, 2500);
-    cleanups.push(function () { clearTimeout(cueTimer); });
-    jobs.push(job);
-    listen();
-
-    if (unitOuter && unitPane && fill && !cssFill) {
-      var scrollable = 1;
-      function measureUnit() {
-        scrollable = Math.max(1, unitOuter.offsetHeight - unitPane.offsetHeight);
-      }
-      measureUnit();
-      if (window.ResizeObserver) {
-        var unitRo = new ResizeObserver(function () {
-          if (!alive()) return;
-          measureUnit();
-          schedule();
-        });
-        unitRo.observe(unitOuter);
-        unitRo.observe(unitPane);
-        cleanups.push(function () { unitRo.disconnect(); });
-      }
-      var unitState = { top: 0 };
-      var lastUnitScale = '';
-      var lastUnitCue = '';
-      jobs.push({
-        read: function () { unitState.top = unitOuter.getBoundingClientRect().top; },
-        write: function () {
-          var p = Math.max(0, Math.min(1, -unitState.top / scrollable));
-          var next = 'scaleY(' + p + ')';
-          if (next !== lastUnitScale) { fill.style.transform = next; lastUnitScale = next; }
-          if (limeCue) {
-            var o = (p > 0.04 && p < 0.94) ? '1' : '0';
-            if (o !== lastUnitCue) { limeCue.style.opacity = o; lastUnitCue = o; }
-          }
-        }
-      });
-    }
-
-    if (trans && transImg) {
-      /* start() only runs on desktop, so innerHeight is stable here. */
-      var viewH = window.innerHeight;
-      function onResize() {
-        if (!alive()) return;
-        viewH = window.innerHeight;
-        schedule();
-      }
-      window.addEventListener('resize', onResize);
-      cleanups.push(function () { window.removeEventListener('resize', onResize); });
-
-      var transState = { top: 0 };
-      var lastTrans = '';
-      jobs.push({
-        read: function () { transState.top = trans.getBoundingClientRect().top; },
-        write: function () {
-          var progress = Math.max(0, Math.min(1, 1 - transState.top / viewH));
-          var next = 'scale(' + (1.12 - 0.12 * progress) + ')';
-          if (next !== lastTrans) { transImg.style.transform = next; lastTrans = next; }
-        }
-      });
-    }
-
-    schedule();
-  }
-
-  /* Mobile lime fill only. The scroll listener is attached while the
-     runway is near the viewport, and it reads that element's rect.
-     svh sizing means an address-bar resize does not change the progress. */
-  function startMobile() {
-    if (running || cssFill || !unitOuter || !unitPane || !fill || reduced()) return;
-    running = true;
-    var gen = generation;
-    function alive() { return gen === generation; }
-
-    var queued = false;
-    var listening = false;
-    var scrollable = 1;
-    function measureUnit() {
-      scrollable = Math.max(1, unitOuter.offsetHeight - unitPane.offsetHeight);
-    }
-    function schedule() {
-      if (!alive() || queued) return;
-      queued = true;
-      requestAnimationFrame(function () {
-        queued = false;
-        if (!alive()) return;
-        var top = unitOuter.getBoundingClientRect().top;
-        var p = Math.max(0, Math.min(1, -top / scrollable));
-        var next = 'scaleY(' + p + ')';
-        if (next !== lastScale) { fill.style.transform = next; lastScale = next; }
-        if (limeCue) {
-          var o = (p > 0.04 && p < 0.94) ? '1' : '0';
-          if (o !== lastCue) { limeCue.style.opacity = o; lastCue = o; }
-        }
-      });
-    }
-    function listen() {
-      if (listening) return;
-      listening = true;
-      window.addEventListener('scroll', schedule, { passive: true });
-      cleanups.push(function () {
-        window.removeEventListener('scroll', schedule);
-        listening = false;
-      });
-    }
-    var lastScale = '';
-    var lastCue = '';
-    measureUnit();
-    if (window.ResizeObserver) {
-      var ro = new ResizeObserver(function () {
-        if (!alive()) return;
-        measureUnit();
-        schedule();
-      });
-      ro.observe(unitOuter);
-      ro.observe(unitPane);
-      cleanups.push(function () { ro.disconnect(); });
-    }
-    if ('IntersectionObserver' in window) {
-      var io = new IntersectionObserver(function (entries) {
-        if (!alive()) return;
-        var near = false;
-        for (var i = 0; i < entries.length; i++) if (entries[i].isIntersecting) near = true;
-        if (near) { listen(); schedule(); }
-      }, { rootMargin: '40% 0px 40% 0px' });
-      io.observe(unitOuter);
-      cleanups.push(function () { io.disconnect(); });
-    } else {
-      listen();
-    }
-    schedule();
-  }
-
-  function sync() {
-    stop();
-    if (simpleQuery.matches) startMobile();
-    else start();
-  }
-  if (simpleQuery.addEventListener) simpleQuery.addEventListener('change', sync);
-  else if (simpleQuery.addListener) simpleQuery.addListener(sync);
-  sync();
-})();
-
 /* ============================================================
    SECTION FADE-IN REVEALS
    ============================================================ */
@@ -1925,49 +1484,6 @@ const heroDeskQuery = '(min-width: 821px)';
     });
   }, { threshold: 0, rootMargin: '0px 0px -40px 0px' });
   els.forEach(function (el) { io.observe(el); });
-})();
-
-/* ============================================================
-   INTERACTIVE SENTENCE — hover reveals (desktop)
-   Phones and touch screens get the loop instead. The query matches
-   the loop CSS (860px, see there), and is read live so a resize or rotation across it
-   clears any open group.
-   ============================================================ */
-(function () {
-  var phone = window.matchMedia('(max-width: 860px), ((hover: none) and (pointer: coarse))');
-  var hint = document.getElementById('diagram-hint');
-  var hoveredKey = null;
-  var CONFIGS = [
-    { key: 'sustainably', kwId: 'dkw-sustainably', grpId: 'dgrp-sustainably' },
-    { key: 'raise-funds', kwId: 'dkw-raise-funds', grpId: 'dgrp-raise-funds' },
-    { key: 'education',   kwId: 'dkw-education',   grpId: 'dgrp-education'   }
-  ];
-  function applyState() {
-    CONFIGS.forEach(function (cfg) {
-      var active = hoveredKey === cfg.key;
-      var grp = document.getElementById(cfg.grpId);
-      var kw  = document.getElementById(cfg.kwId);
-      if (grp) grp.classList.toggle('is-active', active);
-      if (kw)  kw.classList.toggle('is-active', active);
-    });
-    if (hint) hint.classList.toggle('is-hidden', !!hoveredKey);
-  }
-  function set(key) {
-    hoveredKey = phone.matches ? null : key;
-    applyState();
-  }
-  CONFIGS.forEach(function (cfg) {
-    var kw = document.getElementById(cfg.kwId);
-    if (!kw) return;
-    kw.addEventListener('mouseenter', function () { set(cfg.key); });
-    kw.addEventListener('mouseleave', function () { set(null); });
-    kw.addEventListener('focus',      function () { set(cfg.key); });
-    kw.addEventListener('blur',       function () { set(null); });
-  });
-  function reset() { set(null); }
-  if (phone.addEventListener) phone.addEventListener('change', reset);
-  else if (phone.addListener) phone.addListener(reset);
-  applyState();
 })();
 
 /* ============================================================
