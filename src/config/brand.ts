@@ -4,15 +4,16 @@ export const brand = {
   siteUrl: 'https://greendegree.org',
 
   email: {
-    anne:   'anne@greendegree.org',
-    cheryl: 'cheryl@greendegree.org',
-    /** mailto: href that opens a compose window addressed to both */
-    contactHref: 'mailto:anne@greendegree.org,cheryl@greendegree.org',
-    /** Display label used in body copy */
-    contactLabel: 'anne@greendegree.org',
-    /** Privacy questions and data requests (see, correct, delete). Used on /privacy only. */
-    privacy:     'support@greendegree.org',
-    privacyHref: 'mailto:support@greendegree.org',
+    // Role addresses only. Never put a person's own address on the public site.
+    /** General enquiries. Contact-form delivery is set separately in lib/contact-recipients.js. */
+    hello:       'hello@greendegree.org',
+    helloHref:   'mailto:hello@greendegree.org',
+    /** Privacy questions and data requests (see, correct, delete). */
+    support:     'support@greendegree.org',
+    supportHref: 'mailto:support@greendegree.org',
+    /** Orders. Not shown anywhere yet; use only on pages that are about orders. */
+    orders:      'orders@greendegree.org',
+    ordersHref:  'mailto:orders@greendegree.org',
   },
 
   social: {
