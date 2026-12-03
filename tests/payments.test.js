@@ -341,6 +341,26 @@ describe('real ledger scenarios', () => {
     assert.equal(row(db).provider_status, 'completed');
   });
 
+  it('a webhook that lands between confirm\'s read and write is never overwritten', async () => {
+    for (const [signal, status] of [['success', 'processing'], ['cancel', 'processing'], ['cancel', 'started']]) {
+      const db = createDb([storedAttempt()]);
+      let fired = false;
+      globalThis.fetch = async () => {
+        // confirm has already read the row as created; the webhook wins the race.
+        if (!fired) {
+          fired = true;
+          await sendWebhook(db, paidEvent(`evt_race_${signal}_${status}`));
+        }
+        return jsonResponse({ id: 'ch_abc', status, paymentId: PAYMENT, amount: 15000 });
+      };
+      const res = await confirm(post('https://greendegree.org/api/confirm', { attemptId: ATTEMPT, signal }, d1Env(db)));
+      assert.equal((await res.json()).status, 'succeeded', `${signal}/${status}`);
+      assert.equal(row(db).status, 'succeeded', `${signal}/${status}`);
+      assert.equal(row(db).provider_status, 'completed', `${signal}/${status}`);
+      assert.equal(row(db).last_source, 'webhook', `${signal}/${status}`);
+    }
+  });
+
   it('replays the live mix: R300 in, R150 cancelled, nothing failed', async () => {
     const totals = { succeeded: 0, cancelled: 0, failed: 0, created: 0, abandoned: 0 };
     const viaReturn = createDb([storedAttempt()]);
@@ -423,13 +443,14 @@ function createDb(seed = []) {
             const tenantId = binds[cols.length + 1];
             const row = rows.find((item) => item.id === id && item.tenant_id === tenantId);
             if (!row) throw new Error('row not found');
+            if (/status != 'succeeded'/.test(sql) && row.status === 'succeeded') return { success: true, meta: { changes: 0 } };
             const patch = {};
             cols.forEach((col, index) => {
               row[col] = binds[index];
               patch[col] = binds[index];
             });
             updates.push(patch);
-            return { success: true };
+            return { success: true, meta: { changes: 1 } };
           }
           throw new Error(`unexpected sql: ${sql}`);
         },
