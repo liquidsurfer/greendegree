@@ -1,7 +1,8 @@
 import { ADMIN_HEADERS, adminAccess } from '../../../lib/payment-admin.js';
 
 /**
- * Guards everything under /admin/payments. Read only: GET and HEAD.
+ * Guards everything under /admin/payments. GET and HEAD only. The only write
+ * behind it is the automatic donor-details retention cleanup (lib/donor-retention.js).
  * Fail closed: no valid Cloudflare Access JWT for an allowed email, no page.
  */
 export async function onRequest(context) {

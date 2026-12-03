@@ -1,9 +1,14 @@
 import { loadExportRows, toCsv } from '../../../lib/payment-admin.js';
+import { maybeEraseExpiredDonorDetails } from '../../../lib/donor-retention.js';
 
 const TEXT = { 'Content-Type': 'text/plain; charset=utf-8' };
 
-/** /admin/payments/export: every payment_attempts row for this tenant as CSV. Auth is in _middleware.js. */
+/**
+ * /admin/payments/export: every payment_attempts row for this tenant as CSV. Auth is in _middleware.js.
+ * First erases donor details past retention (lib/donor-retention.js), so they are never exported.
+ */
 export async function onRequestGet(context) {
+  await maybeEraseExpiredDonorDetails(context.env);
   let rows;
   try {
     rows = await loadExportRows(context.env);

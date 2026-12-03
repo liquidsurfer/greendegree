@@ -1,5 +1,6 @@
 import { json, requestOriginAllowed } from '../../lib/yoco.js';
 import { saveDonorDetails } from '../../lib/donor-details.js';
+import { maybeEraseExpiredDonorDetails } from '../../lib/donor-retention.js';
 
 const MAX_BODY_BYTES = 4096;
 
@@ -31,6 +32,8 @@ export async function onRequestPost(context) {
     name: body.name,
     contact: body.contact,
   });
+  // Retention cleanup after the response is sent (at most once a day; see lib/donor-retention.js).
+  if (result.saved) context.waitUntil?.(maybeEraseExpiredDonorDetails(context.env));
   if (result.ok) return json({ ok: true }, 200);
   if (result.reason === 'invalid_contact') return json({ error: 'Invalid contact' }, 400);
   if (result.reason === 'invalid_attempt') return json({ error: 'Invalid attempt' }, 400);

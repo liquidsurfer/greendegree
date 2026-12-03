@@ -1,6 +1,8 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { brand } from '../config/brand.ts';
+// Same constant the automatic cleanup uses (lib/donor-retention.js), so this page can't drift from it.
+import { DONOR_RETENTION_YEARS } from '../../lib/donor-retention.js';
 ---
 
 <Layout title="Privacy Policy — green°" description="green° privacy policy — how we handle your data, what we collect, and the third-party services we use.">
@@ -53,8 +55,8 @@ import { brand } from '../config/brand.ts';
 
         <section class="legal-section">
           <h2>How long we keep it</h2>
-          <p>We keep donation records, including any name and contact details you gave us, for 5 years, in line with normal record-keeping for donations. After that we delete them.</p>
-          <p>If you'd like your name and contact details removed sooner, just ask. We'll delete them and keep only the amount and date.</p>
+          <p>If you gave us your name and contact details, we keep them for {DONOR_RETENTION_YEARS} years. After that they are deleted automatically. We keep the rest of the donation record (the amount, the date and whether it went through), but nothing that identifies you.</p>
+          <p>If you'd like your name and contact details removed sooner, just ask at <a href={brand.email.privacyHref}>{brand.email.privacy}</a>. We'll delete them and keep only the amount and date.</p>
           <p>We keep enquiry emails only as long as we need to answer your message.</p>
         </section>
 
@@ -83,7 +85,7 @@ import { brand } from '../config/brand.ts';
             <li>Request deletion of your information</li>
             <li>Object to how we process your information</li>
           </ul>
-          <p>To see, correct or delete what we hold about you, email us at <a href={brand.email.contactHref}>{brand.email.contactLabel}</a> and we'll respond promptly.</p>
+          <p>To see, correct or delete what we hold about you, email us at <a href={brand.email.privacyHref}>{brand.email.privacy}</a> and we'll respond promptly.</p>
           <p>If you're unhappy with how we've handled your information, you can also complain to the <a href="https://inforegulator.org.za" target="_blank" rel="noopener">Information Regulator</a>.</p>
         </section>
 
@@ -94,7 +96,7 @@ import { brand } from '../config/brand.ts';
 
         <section class="legal-section">
           <h2>Questions?</h2>
-          <p>If you have any privacy questions or concerns, reach us at <a href={brand.email.contactHref}>{brand.email.contactLabel}</a>.</p>
+          <p>If you have any privacy questions or concerns, reach us at <a href={brand.email.privacyHref}>{brand.email.privacy}</a>.</p>
         </section>
 
       </div>
