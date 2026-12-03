@@ -183,6 +183,7 @@ describe('admin: totals, health and donors (real SQLite)', () => {
       windowAttempts: 2,
       windowSucceeded: 1,
       windowFailed: 1,
+      windowCardStep: 0,
       latest: [
         { status: 'failed', attemptedAt: hoursAgo(1) },
         { status: 'succeeded', attemptedAt: hoursAgo(2) },

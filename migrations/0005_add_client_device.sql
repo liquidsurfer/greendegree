@@ -12,9 +12,10 @@
 -- Kept as long as the donation record; the donor-details retention job
 -- (lib/donor-retention.js) leaves them alone.
 --
--- Numbered 0005 because feature/yoco-recheck uses 0004. The two are
--- independent, so they can be applied in either order. Until this runs,
--- /api/device saves nothing and the admin page shows "device: not recorded".
+-- Apply after 0004 (Yoco recheck). The two touch different columns, so the
+-- order doesn't matter to the data, but /admin/payments reads rechecked_at
+-- and these two together: until both have run, it reads neither, and the
+-- evidence pack says "not recorded". Until this runs, /api/device saves nothing.
 
 ALTER TABLE payment_attempts ADD COLUMN client_device TEXT;
 ALTER TABLE payment_attempts ADD COLUMN client_apple_pay INTEGER CHECK (client_apple_pay IS NULL OR client_apple_pay IN (0, 1));

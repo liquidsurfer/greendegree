@@ -538,7 +538,7 @@ const donateSchema = {
 
 <form class="dn-details" id="dn-details" aria-hidden="true" aria-labelledby="dn-details-title" novalidate>
   <div class="dn-eyebrow">optional</div>
-  <h2 class="dn-details__title" id="dn-details-title">who&rsquo;s giving?</h2>
+  <h2 class="dn-details__title" id="dn-details-title">who&rsquo;s donating?</h2>
   <p class="dn-details__why">So we can say thank you or send you a receipt. Both are optional &mdash; leave them blank to stay anonymous. <a href="/privacy#donations">How we use your details</a>.</p>
   <div class="dn-details__fields">
     <div class="dn-field">
@@ -581,7 +581,7 @@ const donateSchema = {
 <section class="dn-snap" id="dn-snap" aria-labelledby="dn-snap-title">
   <div class="dn-snap__inner gd-rail">
     <div class="dn-snap__copy">
-      <span class="gn-eyebrow dn-snap__eyebrow">another way to give</span>
+      <span class="gn-eyebrow dn-snap__eyebrow">another way to donate</span>
       <h2 class="dn-snap__title" id="dn-snap-title">or donate via snapscan<span class="gn-deg">.</span></h2>
       <p class="dn-snap__lead">Please use the code below to donate via SnapScan.</p>
       <p class="dn-snap__closing">Your support is SO appreciated.</p>
@@ -784,7 +784,7 @@ const donateSchema = {
         setLoading(false);
         closeDetails();
         showFail(res.status === 503
-          ? 'Card payments are unavailable right now, and nothing was taken. SnapScan is working if you\u2019d like to give that way.'
+          ? 'Card payments are unavailable right now, and nothing was taken. SnapScan is working if you\u2019d like to donate that way.'
           : 'We couldn\u2019t open the card payment page, so nothing was taken. Please try again, or donate with SnapScan below.');
       })
       .catch(function () {

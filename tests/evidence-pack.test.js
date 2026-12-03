@@ -20,7 +20,7 @@ import {
 const ATTEMPT = '11111111-1111-4111-8111-111111111111';
 const OTHER = '33333333-3333-4333-8333-333333333333';
 const BASE = ['0001_create_payment_attempts.sql', '0002_add_refunded_cents.sql', '0003_add_donor_details.sql'];
-const ALL = [...BASE, '0005_add_client_device.sql'];
+const ALL = [...BASE, '0004_add_payment_rechecks.sql', '0005_add_client_device.sql'];
 
 const UA = {
   iphoneSafari: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
@@ -271,6 +271,7 @@ describe('admin page: copy for Yoco', () => {
     const pack = button.match(/data-pack="([^"]*)"/)[1];
     assert.match(pack, /Our attempt id: 11111111/);
     assert.match(pack, /Donor device: iPhone, iOS 18, Safari; Apple Pay available/);
+    assert.doesNotMatch(pack, /Last rechecked/);
     assert.doesNotMatch(pack, /Thandi|thandi@/);
     assert.match(button, /data-donor="Donor name: &lt;b&gt;Thandi&lt;\/b&gt;\nDonor contact: thandi@example\.org"/);
   });
@@ -283,10 +284,28 @@ describe('admin page: copy for Yoco', () => {
     assert.match(html, /Donor device: not recorded/);
   });
 
-  it('allows exactly the copy script by hash in the CSP', () => {
+  it('says when the row was last rechecked with Yoco (migration 0004)', async () => {
+    const db = sqliteDb([attempt({ ...FAILED_ROW, rechecked_at: '2026-12-02T12:30:00.000Z' })]);
+    const summary = await loadSummary({ DB: db }, now);
+    const pack = evidencePack(summary.recent[0]);
+    assert.match(pack, /Last rechecked with Yoco: 2026-12-02 14:30 SAST \(2026-12-02T12:30:00\.000Z UTC\)/);
+  });
+
+  it('still loads with 0004 applied but not 0005', async () => {
+    const { client_device: _d, client_apple_pay: _p, ...rest } = FAILED_ROW;
+    const db = sqliteDb([attempt(rest)], [...BASE, '0004_add_payment_rechecks.sql']);
+    const summary = await loadSummary({ DB: db }, now);
+    const html = renderSummaryPage({ summary, email: '', now: new Date(now) });
+    assert.match(html, /Donor device: not recorded/);
+  });
+
+  it('allows exactly the copy script by hash in the CSP, and the recheck form', () => {
     const hash = createHash('sha256').update(PACK_SCRIPT).digest('base64');
     const csp = ADMIN_HEADERS['Content-Security-Policy'];
     assert.ok(csp.includes(`script-src 'sha256-${hash}'`), `update script-src in ADMIN_HEADERS to 'sha256-${hash}'`);
     assert.doesNotMatch(csp, /unsafe-inline'[^;]*;?\s*$|script-src[^;]*unsafe/);
+    assert.equal(csp.match(/script-src [^;]*/)[0], `script-src 'sha256-${hash}'`);
+    assert.match(csp, /form-action 'self'/);
+    assert.equal(ADMIN_HEADERS['Referrer-Policy'], 'same-origin');
   });
 });
