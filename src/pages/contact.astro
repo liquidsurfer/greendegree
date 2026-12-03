@@ -55,17 +55,7 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '').trim(
 
       <div class="ct-field">
         <label class="ct-label" for="ct-subject">subject</label>
-        <div class="ct-select-wrap">
-          <select class="ct-input ct-select" id="ct-subject" name="subject" required>
-            <option value="" disabled selected>choose one</option>
-            <option value="donation">donation</option>
-            <option value="stockist enquiry">stockist enquiry</option>
-            <option value="press">press</option>
-            <option value="school partnership">school partnership</option>
-            <option value="something else">something else</option>
-          </select>
-          <span class="ct-select__arrow" aria-hidden="true">↓</span>
-        </div>
+        <input class="ct-input" id="ct-subject" name="subject" type="text" autocomplete="off" required maxlength="120" placeholder="what’s it about?">
       </div>
 
       <div class="ct-field">
@@ -200,9 +190,13 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '').trim(
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (res.ok && data.ok) return showSuccess();
+        // For the browser console only: a non-JSON answer (no data.error)
+        // means the function did not run, so there is no server log line.
+        if (!data.error) console.warn('contact: unexpected response', res.status);
         throw { code: data.error || 'unavailable' };
       });
     }).catch(function (err) {
+      if (!(err && err.code)) console.warn('contact: request failed', err);
       showError(err && err.code ? err.code : 'unavailable');
       resetWidget();
     }).then(function () {
@@ -285,18 +279,6 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '').trim(
 }
 .ct-input::placeholder { color: var(--color-ink-faint); }
 .ct-input:focus { border-bottom-color: var(--color-ink); }
-
-.ct-select-wrap { position: relative; }
-.ct-select { padding-right: 24px; cursor: pointer; }
-.ct-select__arrow {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 13px;
-  color: var(--color-ink-faint);
-  pointer-events: none;
-}
 
 .ct-textarea { resize: vertical; min-height: 140px; line-height: 1.6; }
 

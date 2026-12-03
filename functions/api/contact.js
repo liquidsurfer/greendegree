@@ -18,11 +18,45 @@ import {
  * rate limit, Turnstile, then delivery. Spam stops before it is sent on.
  *
  * Error codes the page knows: invalid, verify, unavailable, rate_limited.
+ *
+ * Every 'unavailable' reply logs one line, `Contact: unavailable`, with a
+ * `cause` naming which step failed (see logUnavailable below), so the
+ * Pages real-time logs say why without exposing secrets or the message.
  */
 export async function onRequestPost(context) {
-  const { request, env } = context;
+  const { request } = context;
   const wantsJson = (request.headers.get('Accept') || '').includes('application/json');
   const reply = (error) => respond({ wantsJson, error, origin: safeOrigin(request) });
+  try {
+    return await handle(context, reply);
+  } catch (err) {
+    // A bug or runtime fault. Answer in the page's terms rather than with a
+    // bare 500 page, which the page script can only read as 'unavailable'.
+    logUnavailable('exception', { error: `${err?.name || 'Error'}: ${String(err?.message || '').slice(0, 200)}` });
+    return reply('unavailable');
+  }
+}
+
+/**
+ * Log why a visitor saw "something went wrong on our side". cause is one of:
+ *   turnstile_network, turnstile_timeout   siteverify could not be reached
+ *   turnstile_http_<status>                siteverify answered with an HTTP error
+ *   turnstile_bad_json                     siteverify answered with something unreadable
+ *   turnstile_invalid-input-secret         TURNSTILE_SECRET_KEY is wrong (another widget's, or the site key)
+ *   turnstile_missing-input-secret         the secret reached Cloudflare empty
+ *   turnstile_internal-error               Cloudflare fault on their side
+ *   formsubmit_not_activated               hello@ has not clicked FormSubmit's "Activate Form" email
+ *   formsubmit_refused                     FormSubmit said no for another reason (see detail)
+ *   formsubmit_non_json                    FormSubmit answered with an HTML page (see detail for status)
+ *   formsubmit_network, formsubmit_timeout FormSubmit could not be reached
+ *   exception                              an unexpected error in this function
+ */
+function logUnavailable(cause, extra = {}) {
+  console.error('Contact: unavailable', { cause, ...extra });
+}
+
+async function handle(context, reply) {
+  const { request, env } = context;
 
   const originCheck = requestOriginAllowed(request);
   if (!originCheck.ok) return reply('invalid');
@@ -73,8 +107,12 @@ export async function onRequestPost(context) {
       hostname: new URL(origin).hostname,
     });
     if (!verdict.ok) {
+      if (verdict.reason === 'unavailable') {
+        logUnavailable(`turnstile_${verdict.codes.join('+') || 'unknown'}`, { codes: verdict.codes });
+        return reply('unavailable');
+      }
       console.warn('Contact: Turnstile did not pass', { reason: verdict.reason, codes: verdict.codes });
-      return reply(verdict.reason === 'unavailable' ? 'unavailable' : 'verify');
+      return reply('verify');
     }
   } else {
     console.error('Contact: TURNSTILE_SECRET_KEY is not set. Bot verification is off.');
@@ -86,7 +124,7 @@ export async function onRequestPost(context) {
     message: checked.value,
   });
   if (!sent.ok) {
-    console.error('Contact: FormSubmit delivery failed', { detail: sent.detail });
+    logUnavailable(sent.cause, { detail: sent.detail });
     return reply('unavailable');
   }
 

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { onRequestPost as contact } from '../functions/api/contact.js';
 import { CONTACT_CC, CONTACT_TO } from '../lib/contact-recipients.js';
 import {
+  cleanSubject,
   formSubmitUrl,
   isTestSecret,
   looksAutomated,
@@ -72,12 +73,28 @@ describe('field checks', () => {
     assert.equal(r.value.message, 'Hello there.\nSecond line.');
   });
 
-  it('rejects missing, oversized, unknown-subject, bad-email, and linked names', () => {
+  it('rejects missing, oversized, bad-email, and linked names', () => {
     assert.equal(validateContact({ ...GOOD, message: '   ' }).reason, 'missing');
     assert.equal(validateContact({ ...GOOD, message: 'x'.repeat(5001) }).reason, 'too_long');
-    assert.equal(validateContact({ ...GOOD, subject: 'seo services' }).reason, 'subject');
+    assert.equal(validateContact({ ...GOOD, subject: '' }).reason, 'missing');
+    assert.equal(validateContact({ ...GOOD, subject: ' \u200B\t ' }).reason, 'missing');
+    assert.equal(validateContact({ ...GOOD, subject: 'x'.repeat(121) }).reason, 'too_long');
     assert.equal(validateContact({ ...GOOD, email: 'not-an-email' }).reason, 'email');
     assert.equal(validateContact({ ...GOOD, name: 'Visit https://spam.example' }).reason, 'name_link');
+  });
+
+  it('takes any free-text subject up to 120 characters', () => {
+    assert.equal(validateContact({ ...GOOD, subject: 'bags for our school fête — 40 learners' }).value.subject, 'bags for our school fête — 40 learners');
+    assert.equal(validateContact({ ...GOOD, subject: 'x'.repeat(120) }).ok, true);
+  });
+
+  it('makes the subject header-safe', () => {
+    assert.equal(cleanSubject('hi\r\nBcc: x@y.z'), 'hi Bcc: x@y.z');
+    assert.equal(cleanSubject('a\u2028b\u0085c\u0090d'), 'a b cd');
+    assert.equal(cleanSubject('pay\u202Emoc.lam\u200B'), 'paymoc.lam');
+    assert.equal(cleanSubject('  lots   of\t\tspace  '), 'lots of space');
+    assert.equal(cleanSubject('\u0000\u0007bell'), 'bell');
+    assert.equal(cleanSubject(undefined), '');
   });
 
   it('flattens line breaks out of single-line fields', () => {
@@ -131,6 +148,8 @@ describe('POST /api/contact', () => {
     assert.equal(sent.body._cc, undefined);
     assert.equal(sent.body._replyto, 'thandi@example.com');
     assert.equal(sent.body.message, GOOD.message);
+    assert.equal(sent.body.subject, 'press');
+    assert.equal(sent.body._subject, 'green° — new message from website (press)');
     assert.equal(sent.body.website, undefined);
     assert.equal(sent.body['cf-turnstile-response'], undefined);
     assert.equal(sent.init.headers.Referer, 'https://greendegree.org/contact');
@@ -204,6 +223,56 @@ describe('POST /api/contact', () => {
     mockFetch({ siteverify: passVerify, formsubmit: () => new Response('<html>', { status: 500 }) });
     res = await run(post(GOOD));
     assert.equal(res.status, 503);
+  });
+
+  it('logs one distinct cause for each "unavailable", with no secret or visitor details', async () => {
+    const cases = [
+      [{ siteverify: () => { throw new TypeError('fetch failed'); } }, 'turnstile_network'],
+      [{ siteverify: () => { throw new DOMException('t', 'TimeoutError'); } }, 'turnstile_timeout'],
+      [{ siteverify: () => new Response('', { status: 502 }) }, 'turnstile_http_502'],
+      [{ siteverify: () => new Response('<html>', { status: 200 }) }, 'turnstile_bad_json'],
+      [{ siteverify: () => ok({ success: false, 'error-codes': ['invalid-input-secret'] }) }, 'turnstile_invalid-input-secret'],
+      [{ siteverify: () => ok({ success: false, 'error-codes': ['internal-error'] }) }, 'turnstile_internal-error'],
+      [{ formsubmit: () => ok({ success: 'false', message: 'This form needs Activation. We sent you an email.' }) }, 'formsubmit_not_activated'],
+      [{ formsubmit: () => ok({ success: 'false', message: 'Make sure you open this page through a web server.' }) }, 'formsubmit_refused'],
+      [{ formsubmit: () => new Response('<html>', { status: 500 }) }, 'formsubmit_non_json'],
+      [{ formsubmit: () => { throw new TypeError('fetch failed'); } }, 'formsubmit_network'],
+    ];
+    const original = console.error;
+    try {
+      for (const [routes, cause] of cases) {
+        const lines = [];
+        console.error = (...args) => lines.push(args);
+        mockFetch({ siteverify: passVerify, formsubmit: passSend, ...routes });
+        resetRateLimit();
+        const res = await run(post(GOOD));
+        assert.equal(res.status, 503, cause);
+        assert.equal(lines.length, 1, cause);
+        assert.equal(lines[0][0], 'Contact: unavailable');
+        assert.equal(lines[0][1].cause, cause);
+        const logged = JSON.stringify(lines);
+        assert.ok(!logged.includes(SECRET), 'no secret in logs');
+        assert.ok(!logged.includes(GOOD.email) && !logged.includes(GOOD.message), 'no visitor details in logs');
+      }
+    } finally {
+      console.error = original;
+    }
+  });
+
+  it('answers unavailable, not a bare 500, if the function throws', async () => {
+    const original = console.error;
+    const lines = [];
+    console.error = (...args) => lines.push(args);
+    try {
+      mockFetch({ siteverify: passVerify, formsubmit: passSend });
+      const env = { get TURNSTILE_SECRET_KEY() { throw new Error('boom'); } };
+      const res = await run(post(GOOD), env);
+      assert.equal(res.status, 503);
+      assert.deepEqual(await res.json(), { ok: false, error: 'unavailable' });
+      assert.equal(lines[0][1].cause, 'exception');
+    } finally {
+      console.error = original;
+    }
   });
 
   it('still delivers, without verification, before the secret is set', async () => {
