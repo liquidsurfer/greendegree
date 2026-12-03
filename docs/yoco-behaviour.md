@@ -39,8 +39,9 @@ not that we checked against live behaviour. Short names for the pages:
 
 - `expiresAt` is optional, 30 minutes to 70 days ahead. [create]
 - "From January 21, 2027, a checkout created without `expiresAt` expires 24 hours after it's created." [expiring]
-  We don't set `expiresAt`. The docs don't say what happens before that date. Read it as: until 21 January, our
-  checkouts may stay payable with no end.
+  The docs don't say what happens before that date, so `functions/api/charge.js` sets `expiresAt` 60 minutes after
+  the request (`CHECKOUT_EXPIRY_MS`), 30 minutes clear of the floor. An out-of-range value is a `400` and the
+  donation fails, so don't lower it towards 30 minutes. [create]
 - After expiry the donor sees an expired page and is then sent to `cancelUrl`. [expiring] So a cancel return can
   really be an expiry.
 - A payment already in progress at expiry can still finish up to 30 minutes later. Then `payment.succeeded` arrives
