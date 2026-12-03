@@ -1,5 +1,10 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { CONTACT_MAILTO, CONTACT_TO } from '../../lib/contact-recipients.js';
+
+// Public Turnstile site key, read at build time. Empty = no widget (the
+// server then skips verification until TURNSTILE_SECRET_KEY is set too).
+const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '').trim();
 ---
 
 <Layout title="contact — green°" description="Get in touch with green°. Questions about our bags, partnerships, or donations — we'd love to hear from you.">
@@ -15,14 +20,28 @@ import Layout from '../layouts/Layout.astro';
   </div>
 
   <div class="ct-form-wrap" id="ct-form-wrap">
-    <form class="ct-form" action="https://formsubmit.co/anne@greendegree.org" method="POST">
-      <!-- Formsubmit config -->
-      <input type="hidden" name="_cc" value="cheryl@greendegree.org">
-      <input type="hidden" name="_captcha" value="false">
-      <input type="hidden" name="_subject" value="green° — new message from website">
-      <input type="hidden" name="_next" value={`${import.meta.env.SITE}/contact?sent=1`}>
-      <!-- Honeypot: invisible to humans, bots fill it in and get rejected -->
-      <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;">
+    {/* Without JS the spam check cannot run. Be upfront, and show the
+        server's redirect outcome with :target (no script needed). */}
+    <noscript>
+      <div class="ct-nojs">
+        <div class="ct-nojs__result" id="ct-nojs-sent">
+          <p class="ct-error__title">thank you.</p>
+          <p class="ct-error__sub">Anne and Cheryl will be in touch soon.</p>
+        </div>
+        <div class="ct-nojs__result" id="ct-nojs-error">
+          <p class="ct-error__title">that didn&rsquo;t send.</p>
+        </div>
+        <p class="ct-error__sub">This form needs JavaScript turned on for its spam check. Without it, email us at <a class="ct-nojs__mail" href={CONTACT_MAILTO}>{CONTACT_TO}</a>.</p>
+      </div>
+    </noscript>
+
+    <form class="ct-form" id="ct-form" action="/api/contact" method="POST">
+      <!-- Honeypot: off-screen and skipped by keyboard and screen readers. Scripts fill it; the server drops those. -->
+      <div class="ct-hp" aria-hidden="true">
+        <label for="ct-website">website</label>
+        <input type="text" id="ct-website" name="website" tabindex="-1" autocomplete="off">
+      </div>
+      <input type="hidden" name="_elapsed" id="ct-elapsed" value="">
 
       <div class="ct-field">
         <label class="ct-label" for="ct-name">name</label>
@@ -55,11 +74,20 @@ import Layout from '../layouts/Layout.astro';
       </div>
 
       <div class="ct-submit-row">
-        <button class="ct-submit" type="submit">send message →</button>
+        {turnstileSiteKey && (
+          <div class="cf-turnstile ct-turnstile" data-sitekey={turnstileSiteKey} data-action="contact" data-appearance="interaction-only" data-size="flexible" data-theme="light"></div>
+        )}
+        <button class="ct-submit" id="ct-submit" type="submit">send message →</button>
+      </div>
+
+      <div class="ct-error" id="ct-error" role="alert" tabindex="-1" hidden>
+        <p class="ct-error__title">that didn&rsquo;t send.</p>
+        <p class="ct-error__sub" id="ct-error-sub" data-default="Something went wrong on our side. Your message is still here, so try again in a minute or email it to us.">Something went wrong on our side. Your message is still here, so try again in a minute or email it to us.</p>
+        <a class="ct-error__mail" id="ct-error-mail" href={CONTACT_MAILTO}>email {CONTACT_TO} →</a>
       </div>
     </form>
 
-    <div class="ct-success" id="ct-success" aria-live="polite" hidden>
+    <div class="ct-success" id="ct-success" aria-live="polite" tabindex="-1" hidden>
       <p class="ct-success__title">thank you.</p>
       <p class="ct-success__sub">Anne and Cheryl will be in touch soon.</p>
       <a href="/contact" class="ct-success__reset">send another →</a>
@@ -77,16 +105,112 @@ import Layout from '../layouts/Layout.astro';
   </div>
 </section>
 
+{turnstileSiteKey && (
+  <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+)}
+
 <script is:inline>
 (function () {
-  if (new URLSearchParams(window.location.search).get('sent') === '1') {
-    var wrap = document.getElementById('ct-form-wrap');
-    var success = document.getElementById('ct-success');
-    if (wrap && success) {
-      wrap.querySelector('.ct-form').hidden = true;
-      success.hidden = false;
+  var started = Date.now();
+  var form = document.getElementById('ct-form');
+  var success = document.getElementById('ct-success');
+  var errorBox = document.getElementById('ct-error');
+  var errorSub = document.getElementById('ct-error-sub');
+  var errorMail = document.getElementById('ct-error-mail');
+  var button = document.getElementById('ct-submit');
+  var elapsed = document.getElementById('ct-elapsed');
+  var widget = form && form.querySelector('.cf-turnstile');
+  if (!form || !success || !errorBox) return;
+
+  var buttonLabel = button.textContent;
+  var MESSAGES = {
+    verify: 'We couldn’t confirm this came from a person. Try again, or email it to us.',
+    rate_limited: 'That’s a few messages in a short time. Wait a few minutes and try again, or email it to us.',
+    invalid: 'Something in the form didn’t look right. Check your email address and try again, or email it to us.'
+  };
+
+  function showSuccess() {
+    form.hidden = true;
+    success.hidden = false;
+    success.focus();
+  }
+
+  // mailto: carrying what they typed, so nothing is lost if sending fails.
+  function mailHref() {
+    var base = errorMail.getAttribute('href').split('?')[0];
+    var topic = form.elements.subject.value;
+    var body = form.elements.message.value;
+    if (body.length > 1500) body = body.slice(0, 1500) + '…';
+    var sign = form.elements.name.value;
+    if (sign) body += '\n\n' + sign;
+    return base + '?subject=' + encodeURIComponent('green°' + (topic ? ' — ' + topic : '')) + '&body=' + encodeURIComponent(body);
+  }
+
+  function showError(code) {
+    errorSub.textContent = MESSAGES[code] || errorSub.getAttribute('data-default');
+    errorMail.setAttribute('href', mailHref());
+    errorBox.hidden = false;
+    errorBox.focus();
+  }
+
+  function resetWidget() {
+    if (widget && window.turnstile) {
+      try { window.turnstile.reset(widget); } catch (e) {}
     }
   }
+
+  // Wait for the invisible check to finish. It usually has by the time
+  // someone has typed a message; on a slow connection this covers the gap.
+  function token(timeoutMs) {
+    return new Promise(function (resolve) {
+      if (!widget) return resolve('');
+      var until = Date.now() + timeoutMs;
+      (function poll() {
+        var field = form.querySelector('[name="cf-turnstile-response"]');
+        if (field && field.value) return resolve(field.value);
+        if (Date.now() > until) return resolve('');
+        setTimeout(poll, 200);
+      })();
+    });
+  }
+
+  var params = new URLSearchParams(window.location.search);
+  if (params.get('sent') === '1') showSuccess();
+  else if (params.get('error')) showError(params.get('error'));
+
+  if (!window.fetch || !window.FormData) return;
+
+  var busy = false;
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    if (busy) return;
+    busy = true;
+    errorBox.hidden = true;
+    button.textContent = 'sending…';
+    button.setAttribute('aria-busy', 'true');
+    elapsed.value = String(Date.now() - started);
+
+    token(10000).then(function (value) {
+      if (widget && !value) throw { code: 'verify' };
+      return fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        headers: { Accept: 'application/json' }
+      });
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (res.ok && data.ok) return showSuccess();
+        throw { code: data.error || 'unavailable' };
+      });
+    }).catch(function (err) {
+      showError(err && err.code ? err.code : 'unavailable');
+      resetWidget();
+    }).then(function () {
+      busy = false;
+      button.textContent = buttonLabel;
+      button.removeAttribute('aria-busy');
+    });
+  });
 })();
 </script>
 
@@ -191,6 +315,64 @@ import Layout from '../layouts/Layout.astro';
   transition: background 200ms, border-color 200ms;
 }
 .ct-submit:hover { background: var(--color-sage-deep); border-color: var(--color-sage-deep); }
+
+/* Honeypot: off-screen, not display:none (some scripts skip hidden fields). */
+.ct-hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* Turnstile stays invisible unless Cloudflare needs a click. */
+.ct-turnstile:has(iframe) { margin-bottom: 16px; }
+
+.ct-submit[aria-busy="true"] { cursor: progress; }
+
+/* ---- Error state ---- */
+.ct-form[hidden],
+.ct-error[hidden],
+.ct-success[hidden] { display: none; }
+.ct-success:focus { outline: none; }
+
+/* ---- No-JS note and outcome ---- */
+.ct-nojs { display: flex; flex-direction: column; gap: 12px; margin-bottom: 40px; }
+.ct-nojs__result { display: none; scroll-margin-top: 96px; }
+.ct-nojs__result:target { display: flex; flex-direction: column; gap: 12px; }
+.ct-nojs__mail { color: var(--color-denim); overflow-wrap: anywhere; }
+.ct-nojs__mail:hover { color: var(--color-ink); }
+.ct-error { display: flex; flex-direction: column; gap: 12px; }
+.ct-error:focus { outline: none; }
+.ct-error__title {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  color: var(--color-ink);
+  margin: 0;
+}
+.ct-error__sub {
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--color-ink-soft);
+  margin: 0;
+  max-width: 52ch;
+  text-wrap: pretty;
+}
+.ct-error__mail {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--color-denim);
+  text-decoration: none;
+  transition: color 160ms;
+  overflow-wrap: anywhere;
+}
+.ct-error__mail:hover { color: var(--color-ink); }
 
 /* ---- Success state ---- */
 .ct-success { display: flex; flex-direction: column; gap: 16px; padding: 48px 0; }
