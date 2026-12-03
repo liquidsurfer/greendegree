@@ -335,6 +335,115 @@ const donateSchema = {
   .dn-fail__btn { width: 100%; }
 }
 
+/* Optional donor details: a step between the amount and Yoco.
+   Skipping is always one tap; nothing here can block the payment. */
+.dn-details {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px var(--page-pad) 64px;
+  text-align: center;
+  background: var(--color-bg);
+  overflow-y: auto;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 300ms, visibility 0s 300ms;
+}
+.dn-details.is-shown { opacity: 1; visibility: visible; transition: opacity 300ms; }
+.dn-details .dn-eyebrow { margin-bottom: 24px; }
+.dn-details__title {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(2.25rem, 6vw, 4rem);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--color-ink);
+  margin: 0 0 16px;
+}
+.dn-details__why {
+  font-family: var(--font-ui);
+  font-size: clamp(0.8rem, 1.5vw, 0.9375rem);
+  line-height: 1.6;
+  color: var(--color-ink-soft);
+  max-width: 44ch;
+  margin: 0 0 40px;
+}
+.dn-details__why a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.dn-details__fields {
+  width: min(100%, 400px);
+  display: grid;
+  gap: 24px;
+  margin-bottom: 40px;
+  text-align: left;
+}
+.dn-field { display: grid; gap: 6px; }
+.dn-field__label {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-ink-faint);
+}
+.dn-field__input {
+  font-family: var(--font-ui);
+  font-size: 17px;
+  color: var(--color-ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-rule);
+  border-radius: 0;
+  padding: 8px 0;
+  width: 100%;
+  outline: none;
+  transition: border-color 200ms;
+}
+.dn-field__input:focus { border-bottom-color: var(--color-ink); }
+.dn-field__input[aria-invalid="true"] { border-bottom-color: var(--color-ink); }
+.dn-field__error {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-ink);
+  margin: 0;
+  min-height: 0;
+}
+.dn-field__error:empty { display: none; }
+.dn-details__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.dn-details__back {
+  margin-top: 24px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  color: var(--color-ink-soft);
+  background: none;
+  border: 0;
+  padding: 8px 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dn-details__back:hover { color: var(--color-ink); }
+
+@media (max-width: 640px) {
+  .dn-details { padding: 64px var(--page-pad-mobile) 40px; justify-content: flex-start; }
+  .dn-details__why { margin-bottom: 32px; }
+  .dn-details__fields { width: 100%; margin-bottom: 32px; }
+  .dn-details__actions { flex-direction: column; align-self: stretch; }
+  .dn-details__actions .dn-cta,
+  .dn-details__actions .dn-fail__btn { width: 100%; justify-content: center; }
+}
+
 @media (max-width: 640px) {
   .dn-stage { padding: 80px var(--page-pad-mobile) 100px; }
   .dn-controls { gap: 16px; }
@@ -427,6 +536,32 @@ const donateSchema = {
 
 <div class="dn-note">R150 per pencil case &middot; 100% goes to the children</div>
 
+<form class="dn-details" id="dn-details" aria-hidden="true" aria-labelledby="dn-details-title" novalidate>
+  <div class="dn-eyebrow">optional</div>
+  <h2 class="dn-details__title" id="dn-details-title">who&rsquo;s giving?</h2>
+  <p class="dn-details__why">So we can say thank you or send you a receipt. Both are optional &mdash; leave them blank to stay anonymous. <a href="/privacy#donations">How we use your details</a>.</p>
+  <div class="dn-details__fields">
+    <div class="dn-field">
+      <label class="dn-field__label" for="dn-name">name</label>
+      <input class="dn-field__input" id="dn-name" name="name" type="text" autocomplete="name" maxlength="80" />
+    </div>
+    <div class="dn-field">
+      <label class="dn-field__label" for="dn-contact">email or phone</label>
+      <input class="dn-field__input" id="dn-contact" name="contact" type="text" autocomplete="email" maxlength="254" spellcheck="false" autocapitalize="off" aria-describedby="dn-contact-error" />
+      <p class="dn-field__error" id="dn-contact-error" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="dn-details__actions">
+    <button class="dn-cta" id="dn-details-go" type="submit">
+      <span>continue to payment</span>
+      <span class="dn-cta__amount" id="dn-details-amount">R750</span>
+      <span class="dn-cta__arrow">&rarr;</span>
+    </button>
+    <button class="dn-fail__btn" id="dn-skip" type="button">skip, stay anonymous</button>
+  </div>
+  <button class="dn-details__back" id="dn-details-back" type="button">change amount</button>
+</form>
+
 <div class="dn-success" id="dn-success" aria-live="polite" aria-hidden="true">
   <p class="dn-success__title">thank you</p>
   <p class="dn-success__sub" id="dn-success-sub">your pencil cases are on their way</p>
@@ -476,6 +611,14 @@ const donateSchema = {
   var failEl      = document.getElementById('dn-fail');
   var failTitle   = document.getElementById('dn-fail-title');
   var failSub     = document.getElementById('dn-fail-sub');
+  var detailsEl   = document.getElementById('dn-details');
+  var nameInput   = document.getElementById('dn-name');
+  var contactInput = document.getElementById('dn-contact');
+  var contactErr  = document.getElementById('dn-contact-error');
+  var detailsAmt  = document.getElementById('dn-details-amount');
+  var detailsGo   = document.getElementById('dn-details-go');
+  var skipBtn     = document.getElementById('dn-skip');
+  var detailsOpen = false;
 
   var FAIL_DECLINED = 'That payment didn\u2019t go through, and nothing was taken from your account. Card payments are giving us trouble at the moment \u2014 SnapScan is working perfectly if you\u2019d like to try that instead.';
 
@@ -518,9 +661,80 @@ const donateSchema = {
   function setLoading(on) {
     ctaBtn.disabled = on;
     ctaBtn.style.opacity = on ? '0.5' : '';
+    detailsGo.disabled = on;
+    detailsGo.style.opacity = on ? '0.5' : '';
+    skipBtn.disabled = on;
   }
 
-  ctaBtn.addEventListener('click', function () {
+  /* Optional name + email/phone. Same rules as lib/donor-details.js. */
+  function contactLooksValid(value) {
+    if (value.indexOf('@') !== -1) {
+      return value.length <= 254 && /^[^\s@<>"]+@[^\s@<>".]+(?:\.[^\s@<>".]+)*\.[^\s@<>".]{2,}$/.test(value);
+    }
+    var digits = value.replace(/\D/g, '').length;
+    return value.length <= 32 && /^\+?[0-9 ().-]+$/.test(value) && digits >= 7 && digits <= 15;
+  }
+
+  function setContactError(message) {
+    contactErr.textContent = message;
+    contactInput.setAttribute('aria-invalid', message ? 'true' : 'false');
+  }
+
+  function openDetails() {
+    detailsAmt.textContent = fmt(count * RATE);
+    detailsOpen = true;
+    detailsEl.setAttribute('aria-hidden', 'false');
+    detailsEl.classList.add('is-shown');
+    nameInput.focus();
+  }
+
+  function closeDetails() {
+    detailsOpen = false;
+    detailsEl.classList.remove('is-shown');
+    detailsEl.setAttribute('aria-hidden', 'true');
+  }
+
+  /* Saved after /api/charge, keyed by its attemptId. keepalive lets it finish
+     after we leave for Yoco; we wait at most 1.5s so it never holds up payment. */
+  function saveDetails(attemptId, details) {
+    var sent = fetch('/api/donor', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ attemptId: attemptId, name: details.name, contact: details.contact }),
+    }).catch(function () {});
+    var timeout = new Promise(function (resolve) { setTimeout(resolve, 1500); });
+    return Promise.race([sent, timeout]);
+  }
+
+  ctaBtn.addEventListener('click', openDetails);
+
+  detailsEl.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = nameInput.value.trim();
+    var contact = contactInput.value.trim();
+    if (contact && !contactLooksValid(contact)) {
+      setContactError('That doesn\u2019t look like an email or phone number. Fix it, or clear it to stay anonymous.');
+      contactInput.focus();
+      return;
+    }
+    setContactError('');
+    startCharge(name || contact ? { name: name, contact: contact } : null);
+  });
+
+  skipBtn.addEventListener('click', function () {
+    nameInput.value = '';
+    contactInput.value = '';
+    setContactError('');
+    startCharge(null);
+  });
+
+  document.getElementById('dn-details-back').addEventListener('click', function () {
+    closeDetails();
+    ctaBtn.focus();
+  });
+
+  function startCharge(details) {
     var amountInCents = count * RATE * 100;
     setLoading(true);
     fetch('/api/charge', {
@@ -541,22 +755,29 @@ const donateSchema = {
              bounces between the two instead of leaving the site.
              Keep the referrer: Yoco matches it against the verified domain.
              Do not switch this navigation to noreferrer. */
+          var go = function () { window.location.replace(data.redirectUrl); };
           if (cleanAttempt(data.attemptId)) {
             try { sessionStorage.setItem('gd_attempt', data.attemptId); } catch (e) {}
+            if (details) {
+              saveDetails(data.attemptId, details).then(go, go);
+              return;
+            }
           }
-          window.location.replace(data.redirectUrl);
+          go();
           return;
         }
         setLoading(false);
+        closeDetails();
         showFail(res.status === 503
           ? 'Card payments are unavailable right now, and nothing was taken. SnapScan is working if you\u2019d like to give that way.'
           : 'We couldn\u2019t open the card payment page, so nothing was taken. Please try again, or donate with SnapScan below.');
       })
       .catch(function () {
         setLoading(false);
+        closeDetails();
         showFail('We couldn\u2019t open the card payment page, so nothing was taken. Please try again, or donate with SnapScan below.');
       });
-  });
+  }
 
   update(count);
 
@@ -629,6 +850,10 @@ const donateSchema = {
   incBtn.addEventListener('click', function () { update(count + 1); });
 
   document.addEventListener('keydown', function (e) {
+    if (detailsOpen) {
+      if (e.key === 'Escape') { closeDetails(); ctaBtn.focus(); }
+      return;
+    }
     if (e.key === 'ArrowUp'   || e.key === 'ArrowRight') { e.preventDefault(); update(count + 1); }
     if (e.key === 'ArrowDown' || e.key === 'ArrowLeft')  { e.preventDefault(); update(count - 1); }
   });
@@ -640,6 +865,7 @@ const donateSchema = {
   var scrollAccum = 0;
   var SCROLL_THRESHOLD = 60;
   document.addEventListener('wheel', function (e) {
+    if (detailsOpen) return;
     e.preventDefault();
     scrollAccum += e.deltaY;
     if (Math.abs(scrollAccum) >= SCROLL_THRESHOLD) {

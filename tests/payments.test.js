@@ -721,6 +721,8 @@ describe('donate page', () => {
     const cta = page.el('dn-cta');
     assert.equal(cta.disabled, false);
     page.click('dn-cta');
+    assert.equal(page.fetches.length, 0, 'the donate button only opens the optional details step');
+    page.click('dn-skip');
     assert.equal(cta.disabled, true, 'click disables while /api/charge runs');
     await page.settle();
     assert.equal(page.redirectedTo, 'https://c.yoco.com/checkout/ch_abc');
@@ -730,13 +732,60 @@ describe('donate page', () => {
     assert.equal(cta.disabled, false);
     assert.equal(cta.style.opacity, '');
   });
+
+  it('skip goes straight to Yoco and sends no donor details', async () => {
+    const page = loadDonateScript();
+    page.el('dn-name').value = 'typed then skipped';
+    page.click('dn-cta');
+    page.click('dn-skip');
+    await page.settle();
+    assert.deepEqual(page.fetches.map((call) => call.url), ['/api/charge']);
+    assert.equal(page.redirectedTo, 'https://c.yoco.com/checkout/ch_abc');
+  });
+
+  it('continue with details: charge first, then /api/donor keyed by the attempt, then Yoco', async () => {
+    const page = loadDonateScript();
+    page.click('dn-cta');
+    page.el('dn-name').value = '  Thandi  ';
+    page.el('dn-contact').value = 'thandi@example.org';
+    page.fire(page.el('dn-details'), 'submit');
+    await page.settle();
+    assert.deepEqual(page.fetches.map((call) => call.url), ['/api/charge', '/api/donor']);
+    assert.deepEqual(JSON.parse(page.fetches[1].init.body), { attemptId: ATTEMPT, name: 'Thandi', contact: 'thandi@example.org' });
+    assert.equal(page.fetches[1].init.keepalive, true);
+    assert.deepEqual(JSON.parse(page.fetches[0].init.body), { amountInCents: 75000 }, 'charge body is unchanged');
+    assert.equal(page.redirectedTo, 'https://c.yoco.com/checkout/ch_abc');
+  });
+
+  it('a mistyped contact asks to fix or clear it; clearing it lets the donation through', async () => {
+    const page = loadDonateScript();
+    page.click('dn-cta');
+    page.el('dn-contact').value = 'not a contact';
+    page.fire(page.el('dn-details'), 'submit');
+    assert.equal(page.fetches.length, 0);
+    assert.match(page.el('dn-contact-error').textContent, /clear it to stay anonymous/);
+    page.el('dn-contact').value = '';
+    page.fire(page.el('dn-details'), 'submit');
+    await page.settle();
+    assert.deepEqual(page.fetches.map((call) => call.url), ['/api/charge']);
+    assert.equal(page.redirectedTo, 'https://c.yoco.com/checkout/ch_abc');
+  });
+
+  it('a failing /api/donor still goes to Yoco', async () => {
+    const page = loadDonateScript({ donorFails: true });
+    page.click('dn-cta');
+    page.el('dn-name').value = 'Sipho';
+    page.fire(page.el('dn-details'), 'submit');
+    await page.settle();
+    assert.equal(page.redirectedTo, 'https://c.yoco.com/checkout/ch_abc');
+  });
 });
 
 /**
  * Runs the real inline script from donate.astro in a VM with a minimal DOM:
  * just what the script touches, recording listeners so tests can fire them.
  */
-function loadDonateScript() {
+function loadDonateScript({ donorFails = false } = {}) {
   const source = readFileSync(new URL('../src/pages/donate.astro', import.meta.url), 'utf8');
   const script = /<script is:inline>([\s\S]*?)<\/script>/.exec(source)[1];
   const listeners = new Map();
@@ -767,7 +816,7 @@ function loadDonateScript() {
     return elements[id];
   };
   const pending = [];
-  const page = { redirectedTo: '' };
+  const page = { redirectedTo: '', fetches: [] };
   const window = {
     location: { search: '', pathname: '/donate', replace: (url) => { page.redirectedTo = url; } },
     matchMedia: () => ({ matches: true, addEventListener() {} }),
@@ -781,13 +830,20 @@ function loadDonateScript() {
     history: { replaceState() {} },
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     URLSearchParams,
+    Promise,
     setTimeout: () => 0,
     clearTimeout() {},
     setInterval: () => 0,
     clearInterval() {},
     requestAnimationFrame: () => 0,
     console,
-    fetch: () => {
+    fetch: (url, init) => {
+      page.fetches.push({ url, init });
+      if (url === '/api/donor' && donorFails) {
+        const failed = Promise.reject(new Error('offline'));
+        pending.push(failed.catch(() => {}));
+        return failed;
+      }
       const p = Promise.resolve({
         ok: true,
         status: 200,

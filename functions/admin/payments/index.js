@@ -1,10 +1,15 @@
 import { loadSummary, renderMessagePage, renderSummaryPage } from '../../../lib/payment-admin.js';
+import { maybeEraseExpiredDonorDetails } from '../../../lib/donor-retention.js';
 
 const HTML = { 'Content-Type': 'text/html; charset=utf-8' };
 
-/** /admin/payments: totals, months and the latest attempts. Auth is in _middleware.js. */
+/**
+ * /admin/payments: totals, months and the latest attempts. Auth is in _middleware.js.
+ * First erases donor details past retention (lib/donor-retention.js), so they are never shown.
+ */
 export async function onRequestGet(context) {
   const email = context.data?.adminEmail || '';
+  await maybeEraseExpiredDonorDetails(context.env);
   let summary;
   try {
     summary = await loadSummary(context.env);
