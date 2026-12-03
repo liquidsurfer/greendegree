@@ -245,7 +245,7 @@ const heroDeskQuery = '(min-width: 821px)';
 
 <!-- SEE THE IMPACT
      The sum, literally: materials in, pencil cases out. Lime panel on the
-     rail, photo bleeding off the right edge (desktop) or the top (phones).
+     rail, photo bleeding off the left edge (desktop) or the top (phones).
      Rows rise in on scroll where scroll-driven animation exists; static
      and fully visible everywhere else. -->
 <section class="hp-see" id="see-impact" aria-labelledby="hp-see-title">
@@ -1088,8 +1088,9 @@ const heroDeskQuery = '(min-width: 821px)';
 
    kites + denim + parachutes = pencil cases, on lime. Eyebrow, title,
    sub, button and spacing are main's hp-see styles; the only new type
-   is the sum itself. Desktop: text on the rail's left half, photo
-   bleeding off the right edge. Phones: photo edge to edge on top, the
+   is the sum itself. Desktop: photo bleeding off the left edge, text
+   on the rail's right half (placed by grid column, so the DOM and
+   reading order are unchanged). Phones: photo edge to edge on top, the
    lime panel below. No type ever sits on the photo.
    ============================================================ */
 .hp-see {
@@ -1104,7 +1105,7 @@ const heroDeskQuery = '(min-width: 821px)';
 }
 .hp-see__media {
   position: absolute;
-  top: 0; right: 0; bottom: 0;
+  top: 0; left: 0; bottom: 0;
   width: 50%;
   background: var(--photo);
 }
@@ -1120,7 +1121,7 @@ const heroDeskQuery = '(min-width: 821px)';
   column-gap: 72px;
 }
 .hp-see__text {
-  grid-column: 1;
+  grid-column: 2;
   display: grid;
   gap: 28px;
   justify-items: start;
