@@ -96,11 +96,9 @@ const donateSchema = {
   letter-spacing: -0.05em;
   color: var(--color-ink);
   font-variant-numeric: tabular-nums;
-  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), color 600ms;
-  will-change: transform;
+  transition: color 600ms;
   user-select: none;
 }
-.dn-count.is-bumping { transform: scale(1.04); }
 .dn-count-label {
   font-family: var(--font-ui);
   font-size: clamp(0.85rem, 1.5vw, 1rem);
@@ -224,37 +222,6 @@ const donateSchema = {
 .dn-cta__amount { font-weight: 400; text-transform: none; }
 .dn-cta__arrow { font-size: 18px; }
 
-.dn-fill-label {
-  position: absolute;
-  bottom: 0%;
-  left: 40px;
-  z-index: 5;
-  font-family: var(--font-ui);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: var(--color-ink-faint);
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  padding-bottom: 16px;
-  user-select: none;
-  opacity: 0;
-  transition: opacity 600ms;
-}
-.dn-fill-label.is-shown { opacity: 1; }
-
-@keyframes dn-label-bounce {
-  0%   { transform: rotate(180deg) scale(1);    color: var(--color-ink-faint); }
-  20%  { transform: rotate(180deg) scale(1.4);  color: var(--color-lime); }
-  50%  { transform: rotate(180deg) scale(0.85); color: var(--color-sage-deep); }
-  75%  { transform: rotate(180deg) scale(1.1);  color: var(--color-ink-faint); }
-  100% { transform: rotate(180deg) scale(1);    color: var(--color-ink-faint); }
-}
-.dn-fill-label.is-bouncing {
-  animation: dn-label-bounce 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
 .dn-note {
   position: absolute;
   bottom: 28px;
@@ -373,46 +340,6 @@ const donateSchema = {
   .dn-controls { gap: 16px; }
   .dn-slider-wrap { width: 140px; }
   .dn-note { display: none; }
-  .dn-fill-label { left: 12px; }
-}
-
-.dn-cue {
-  position: absolute;
-  bottom: 56px;
-  right: max(var(--gutter), calc((100% - var(--content-max)) / 2));
-  z-index: 10;
-  color: var(--color-ink-faint);
-  pointer-events: none;
-  opacity: 0;
-  animation: dn-cue-fadein 600ms ease 2.5s forwards;
-  display: flex;
-  flex-direction: row-reverse;
-  align-items: center;
-  gap: 10px;
-}
-.dn-cue::before {
-  content: "fill";
-  font-family: var(--font-ui);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  opacity: 0.6;
-}
-.dn-cue svg {
-  animation: hp-cue 2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-  transform: rotate(0deg);
-}
-@keyframes dn-cue-fadein {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-@media (max-width: 640px) {
-  .dn-cue { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .dn-cue { animation: none; opacity: 1; }
-  .dn-cue svg { animation: none; }
 }
 
 /* ============================================================
@@ -498,14 +425,7 @@ const donateSchema = {
   </button>
 </main>
 
-<div class="dn-fill-label" id="dn-fill-label">growing</div>
 <div class="dn-note">R150 per pencil case &middot; 100% goes to the children</div>
-
-<div class="dn-cue" aria-hidden="true">
-  <svg viewBox="0 0 24 24" width="22" height="22" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M12 20V5m0 0l-6 6m6-6l6 6"/>
-  </svg>
-</div>
 
 <div class="dn-success" id="dn-success" aria-live="polite" aria-hidden="true">
   <p class="dn-success__title">thank you</p>
@@ -551,7 +471,6 @@ const donateSchema = {
   var incBtn      = document.getElementById('dn-inc');
   var ctaBtn      = document.getElementById('dn-cta');
   var ctaAmountEl = document.getElementById('dn-cta-amount');
-  var fillLabel   = document.getElementById('dn-fill-label');
   var successEl   = document.getElementById('dn-success');
   var successSub  = document.getElementById('dn-success-sub');
   var failEl      = document.getElementById('dn-fail');
@@ -581,17 +500,6 @@ const donateSchema = {
     return 'fifty pencil cases. a whole classroom and then some.';
   }
 
-  function bounceFillLabel() {
-    fillLabel.classList.remove('is-bouncing');
-    void fillLabel.offsetWidth;
-    fillLabel.classList.add('is-bouncing');
-  }
-
-  function bump() {
-    countEl.classList.add('is-bumping');
-    setTimeout(function () { countEl.classList.remove('is-bumping'); }, 200);
-  }
-
   function update(newCount, fromSlider) {
     count = Math.max(1, Math.min(MAX, newCount));
 
@@ -603,14 +511,8 @@ const donateSchema = {
 
     var fillPct = Math.round((count / MAX) * 100);
     fillEl.style.height = fillPct + '%';
-    fillLabel.style.bottom = fillPct + '%';
 
     if (!fromSlider) slider.value = Math.min(count, MAX);
-
-    if (count > 1) { fillLabel.classList.add('is-shown'); bounceFillLabel(); }
-    else           { fillLabel.classList.remove('is-shown'); }
-
-    bump();
   }
 
   function setLoading(on) {
