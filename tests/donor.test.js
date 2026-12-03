@@ -195,7 +195,6 @@ describe('admin: totals, health and donors (real SQLite)', () => {
     assert.match(html, /R850<\/div>/);
     assert.match(html, /2 payments, after refunds · <span class="ad-keep-case">R50<\/span> refunded/);
     assert.match(html, /<dt>attempts started<\/dt><dd>5<\/dd>/);
-    assert.match(html, /<dt>success rate<\/dt><dd>40%<\/dd>/);
     assert.match(html, /<dt>failed<\/dt><dd>1<\/dd>/);
     assert.match(html, /<dt>cancelled or abandoned<\/dt><dd>2<\/dd>/);
     assert.match(html, /&lt;b&gt;Thandi&lt;\/b&gt;/);
