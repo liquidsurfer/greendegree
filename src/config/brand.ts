@@ -10,6 +10,9 @@ export const brand = {
     contactHref: 'mailto:anne@greendegree.org,cheryl@greendegree.org',
     /** Display label used in body copy */
     contactLabel: 'anne@greendegree.org',
+    /** Privacy questions and data requests (see, correct, delete). Used on /privacy only. */
+    privacy:     'support@greendegree.org',
+    privacyHref: 'mailto:support@greendegree.org',
   },
 
   social: {

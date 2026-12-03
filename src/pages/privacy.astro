@@ -2,6 +2,8 @@
 import Layout from '../layouts/Layout.astro';
 import { brand } from '../config/brand.ts';
 import { CONTACT_MAILTO, CONTACT_TO } from '../../lib/contact-recipients.js';
+// Same constant the automatic cleanup uses (lib/donor-retention.js), so this page can't drift from it.
+import { DONOR_RETENTION_YEARS } from '../../lib/donor-retention.js';
 ---
 
 <Layout title="Privacy Policy — green°" description="green° privacy policy — how we handle your data, what we collect, and the third-party services we use.">
@@ -11,36 +13,61 @@ import { CONTACT_MAILTO, CONTACT_TO } from '../../lib/contact-recipients.js';
       <header class="legal-page__header">
         <span class="legal-page__eyebrow">legal</span>
         <h1 class="legal-page__title">Privacy Policy</h1>
-        <p class="legal-page__updated">Last updated: April 2026</p>
+        <p class="legal-page__updated">Last updated: December 2026</p>
       </header>
 
       <div class="legal-page__body">
 
         <section class="legal-section">
           <h2>The short version</h2>
-          <p>We collect as little as possible. If you fill in our contact form, we receive your name and email address. If you make a donation, your payment is handled entirely by Yoco — we never see your card details. We don't run analytics, and we don't sell data to anyone.</p>
+          <p>We collect as little as possible. When you donate, you can choose to leave your name and an email address or phone number so we can say thank you, or skip it and give anonymously. Your card payment is handled entirely by Yoco, so we never see your card details. If you fill in our contact form, we receive your name and email address. We don't run analytics, and we never sell your data.</p>
         </section>
 
         <section class="legal-section">
-          <h2>What we collect and why</h2>
-          <p><strong>Contact form:</strong> When you send us a message via the contact form, we receive your name, email address, and whatever you wrote. We use this solely to reply to your enquiry.</p>
-          <p><strong>Donation payments:</strong> Payments are processed by <a href="https://www.yoco.com" target="_blank" rel="noopener">Yoco</a>. green° never receives or stores your card number, CVV, or any payment credentials — that all stays with Yoco.</p>
+          <h2>Who we are</h2>
+          <p>Green Degree (green°) is the responsible party for your personal information under South Africa's Protection of Personal Information Act (POPIA). That simply means we decide how it's used, and we're the people to ask about it.</p>
+        </section>
+
+        <section class="legal-section" id="donations">
+          <h2>When you donate</h2>
+          <p>Every donation leaves a short record with us: the amount, when it was made, and whether the payment went through (or was later refunded).</p>
+          <p>On the donate page you can also leave your name and an email address or phone number. This is completely optional. Leave the fields blank or choose "skip, stay anonymous" and your donation goes through exactly the same.</p>
+          <p>If you do share them, we use them only to:</p>
+          <ul>
+            <li>Say thank you</li>
+            <li>Send you a receipt or confirm that your donation arrived</li>
+            <li>Understand whether donations are working, so we can fix anything that gets in the way</li>
+          </ul>
+          <p><strong>Card details:</strong> Payments are processed by <a href="https://www.yoco.com" target="_blank" rel="noopener">Yoco</a>. green° never receives or stores your card number, CVV, or any payment credentials. That all stays with Yoco.</p>
+        </section>
+
+        <section class="legal-section">
+          <h2>When you contact us</h2>
+          <p>When you send us a message via the contact form, we receive your name, email address, and whatever you wrote. We use this only to reply to you.</p>
           <p>We don't collect any other personal information. There are no accounts to create, no newsletter sign-up (at this stage), and no tracking pixels.</p>
         </section>
 
         <section class="legal-section">
-          <h2>How your information is stored</h2>
-          <p>Contact form submissions are delivered to <a href={CONTACT_MAILTO}>{CONTACT_TO}</a> via <a href="https://formsubmit.co" target="_blank" rel="noopener">formsubmit.co</a>, a third-party form delivery service. We don't run a database — your message arrives in our inbox and that's where it lives.</p>
-          <p>We keep enquiry emails only as long as is reasonably necessary to handle your request.</p>
+          <h2>Who can see it</h2>
+          <p>Donation records are kept in a private database on Cloudflare, which also hosts this website. Only authorised Green Degree admins can see them, and only after signing in. There is no public way in.</p>
+          <p>Contact form messages are delivered to <a href={CONTACT_MAILTO}>{CONTACT_TO}</a> via <a href="https://formsubmit.co" target="_blank" rel="noopener">formsubmit.co</a>, a third-party form delivery service. They arrive in our inbox and that's where they live.</p>
+          <p>We don't sell, rent or share your details with anyone. The one exception is Yoco, which processes your payment.</p>
+        </section>
+
+        <section class="legal-section">
+          <h2>How long we keep it</h2>
+          <p>If you gave us your name and contact details, we keep them for {DONOR_RETENTION_YEARS} years. After that they are deleted automatically. We keep the rest of the donation record (the amount, the date and whether it went through), but nothing that identifies you.</p>
+          <p>If you'd like your name and contact details removed sooner, just ask at <a href={brand.email.privacyHref}>{brand.email.privacy}</a>. We'll delete them and keep only the amount and date.</p>
+          <p>We keep enquiry emails only as long as we need to answer your message.</p>
         </section>
 
         <section class="legal-section">
           <h2>Third parties we use</h2>
           <p>We work with three external services that may process your data:</p>
           <ul>
-            <li><strong>Cloudflare Turnstile</strong> — checks that the person sending the contact form is not an automated spam bot. Cloudflare looks at technical details from your browser to do this. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare's privacy policy</a>.</li>
-            <li><strong>formsubmit.co</strong> — routes contact form submissions to our email. See their <a href="https://formsubmit.co/privacy.pdf" target="_blank" rel="noopener">privacy policy</a>.</li>
-            <li><strong>Yoco</strong> — processes donation payments. See <a href="https://www.yoco.com/za/legal/privacy-policy/" target="_blank" rel="noopener">Yoco's privacy policy</a>.</li>
+            <li><strong>Yoco</strong> processes donation payments. See <a href="https://www.yoco.com/za/legal/privacy-policy/" target="_blank" rel="noopener">Yoco's privacy policy</a>.</li>
+            <li><strong>Cloudflare</strong> hosts this website and the database that holds donation records. Its Turnstile check also makes sure the person sending the contact form is not an automated spam bot, using technical details from your browser. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare's privacy policy</a>.</li>
+            <li><strong>formsubmit.co</strong> routes contact form messages to our email. See their <a href="https://formsubmit.co/privacy.pdf" target="_blank" rel="noopener">privacy policy</a>.</li>
           </ul>
           <p>We don't use Google Analytics, Facebook Pixel, or any other tracking or advertising services.</p>
         </section>
@@ -50,16 +77,17 @@ import { CONTACT_MAILTO, CONTACT_TO } from '../../lib/contact-recipients.js';
           <p>This site doesn't set any cookies of its own. Your browser may set technical cookies as part of normal operation (for example, to handle secure connections), but we don't use cookies for tracking, advertising, or analytics.</p>
         </section>
 
-        <section class="legal-section">
+        <section class="legal-section" id="your-rights">
           <h2>Your rights under POPIA</h2>
-          <p>South Africa's <strong>Protection of Personal Information Act (POPIA)</strong> gives you the right to:</p>
+          <p>POPIA gives you the right to:</p>
           <ul>
             <li>Know what personal information we hold about you</li>
             <li>Request a correction if any information is inaccurate</li>
             <li>Request deletion of your information</li>
             <li>Object to how we process your information</li>
           </ul>
-          <p>To exercise any of these rights, email us at <a href={brand.email.contactHref}>{brand.email.contactLabel}</a> and we'll respond promptly.</p>
+          <p>To see, correct or delete what we hold about you, email us at <a href={brand.email.privacyHref}>{brand.email.privacy}</a> and we'll respond promptly.</p>
+          <p>If you're unhappy with how we've handled your information, you can also complain to the <a href="https://inforegulator.org.za" target="_blank" rel="noopener">Information Regulator</a>.</p>
         </section>
 
         <section class="legal-section">
@@ -69,7 +97,7 @@ import { CONTACT_MAILTO, CONTACT_TO } from '../../lib/contact-recipients.js';
 
         <section class="legal-section">
           <h2>Questions?</h2>
-          <p>If you have any privacy questions or concerns, reach us at <a href={brand.email.contactHref}>{brand.email.contactLabel}</a>.</p>
+          <p>If you have any privacy questions or concerns, reach us at <a href={brand.email.privacyHref}>{brand.email.privacy}</a>.</p>
         </section>
 
       </div>
@@ -139,6 +167,7 @@ import { CONTACT_MAILTO, CONTACT_TO } from '../../lib/contact-recipients.js';
   }
 
   .legal-section {
+    scroll-margin-top: 96px; /* land anchors (e.g. /privacy#donations) below the fixed nav */
     padding-bottom: 48px;
     margin-bottom: 48px;
     border-bottom: 1px solid var(--color-rule);
@@ -224,6 +253,7 @@ import { CONTACT_MAILTO, CONTACT_TO } from '../../lib/contact-recipients.js';
     }
 
     .legal-section {
+      scroll-margin-top: 72px;
       padding-bottom: 36px;
       margin-bottom: 36px;
     }

@@ -46,8 +46,11 @@ greendegree/
 ├── functions/api/yoco-webhook.js   # Signed Yoco webhook; authoritative payment outcome
 ├── functions/api/contact.js        # Contact form: spam checks, Turnstile, then FormSubmit
 ├── lib/contact.js                  # Contact validation, Turnstile verify, delivery
+├── functions/admin/payments/       # Read-only payments summary + CSV (behind Cloudflare Access)
 ├── lib/yoco.js                     # Checkout API + webhook signature helpers
 ├── lib/payment-ledger.js           # D1 payment_attempts ledger
+├── lib/payment-admin.js            # Queries, access check and HTML for /admin/payments
+├── lib/donor-retention.js          # Retention period + automatic donor-details cleanup
 ├── migrations/                     # D1 SQL for payment_attempts
 ├── wrangler.toml                   # D1 binding name (DB); not the Pages source of truth
 ├── public/                   # Static assets (fonts, favicon, OG image, robots.txt)
@@ -88,6 +91,9 @@ bun run preview   # preview the build locally
 | `PUBLIC_TURNSTILE_SITE_KEY` | Yes (contact page) | Turnstile **site** key (public). Read at **build** time, so redeploy after changing it |
 | `TURNSTILE_SECRET_KEY` | Yes (contact page) | Turnstile **secret** key. Encrypt it in the dashboard |
 | `FORMSUBMIT_TARGET` | No (defaults to `CONTACT_TO` in `lib/contact-recipients.js`) | The random FormSubmit alias, so the inbox address is not the delivery key |
+| `ACCESS_TEAM_DOMAIN` | Yes for `/admin/payments` | Cloudflare Access team name, e.g. `greendegree` or `greendegree.cloudflareaccess.com`. Plain variable, not a secret |
+| `ACCESS_AUD` | Yes for `/admin/payments` | Application Audience (AUD) tag of the Access app that covers `/admin/payments*`. Plain variable, not a secret |
+| `ADMIN_EMAIL_DOMAIN` | No (defaults to `greendegree.org`) | Only Access users with an email at exactly this domain can open `/admin/payments` |
 
 Set these in the Cloudflare Pages dashboard under Settings → Environment Variables — never commit them. The Pages Functions read them at request time. `YOCO_SECRET_KEY` must be the live secret key on production; a test key creates checkouts that reject real cards. Payment attempts are stored in Cloudflare D1 through the `DB` binding. If that binding is missing, donations still check out and nothing is written.
 
@@ -122,6 +128,31 @@ npx wrangler d1 execute greendegree --remote --command "SELECT status, count(*) 
 ```
 
 Rows stuck on `created` were left before payment. They become `abandoned` when Yoco sends `checkout.expired`.
+
+`donor_name` and `donor_contact` (migration 0003) are optional and usually NULL. On `/donate`, after the amount, the donor can add a name and an email or phone, or skip. The page calls `/api/charge` as before, then `/api/donor` with the returned `attemptId`. That endpoint cleans and caps the values and writes them once, only within 15 minutes of the attempt. `charge.js` never sees them.
+
+#### Donor details retention (automatic)
+
+Donor names and contacts are erased automatically after **2 years** (`DONOR_RETENTION_YEARS` in `lib/donor-retention.js`; 730 days). Only `donor_name` and `donor_contact` are set to NULL. Amount, status, refunds, dates and ids stay, so totals don't change. Yoco remains the authoritative record of amounts; this table is an operational view.
+
+To change the period, edit that one constant. `/privacy` imports it, so the page wording follows on the next deploy (a test fails if the page hard-codes a number of years).
+
+There is no cron in Pages Functions, so the cleanup runs when `/admin/payments` or its CSV export loads, and in the background after a donor saves details on `/donate`. It's one idempotent UPDATE, at most once a day per Worker isolate, and a failure never blocks the page or the donor. Nothing to deploy or schedule. Expired details are never shown or exported, because the admin page and export run the cleanup first. If nobody donates or opens the admin page for a while, rows past the cutoff wait in the database until the next visit.
+
+To erase one donor's details sooner (a POPIA request), in the D1 Console check the rows first, then clear them:
+
+```sql
+SELECT attempted_at, amount_cents, status, donor_name, donor_contact
+FROM payment_attempts
+WHERE tenant_id = 'greendegree' AND (donor_contact = 'their@email.com' OR donor_name = 'Their Name');
+
+UPDATE payment_attempts SET donor_name = NULL, donor_contact = NULL
+WHERE tenant_id = 'greendegree' AND (donor_contact = 'their@email.com' OR donor_name = 'Their Name');
+```
+
+Matching is exact (case and spaces count), so run the SELECT first and adjust until it shows only their rows.
+
+Migrations run in order: `0001`, then `0002` (refunds), then `0003` (donor details). Apply them to the live database **before** deploying code that needs them: `/admin/payments` reads all three. `/donate` keeps taking payments without them.
 
 In the Yoco app, confirm `greendegree.org` is listed under Checkout → Verified Domains. Live keys stay locked until a domain is verified, and a live checkout has to be referred from that domain.
 
@@ -173,6 +204,17 @@ npx wrangler pages dev dist --binding TURNSTILE_SECRET_KEY=1x0000000000000000000
 Use the secret `2x0000000000000000000000000000000AA` instead to see the "couldn't confirm" error. A successful local send **does** go to FormSubmit and the hello@ inbox. To test without emailing anyone, fill the hidden honeypot field in the browser console: `document.querySelector('[name=website]').value = 'x'`.
 
 `bun run test` covers the function without any network calls.
+
+### Payments admin (`/admin/payments`)
+
+Read-only summary of `payment_attempts` for Anne and Cheryl: totals by status, succeeded payments by month (SAST), the latest 50 attempts, and a CSV export at `/admin/payments/export`. Test-mode rows are left out of the totals.
+
+Every request must carry a Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`). The function checks its RS256 signature against `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, plus `iss`, `aud` (= `ACCESS_AUD`), `exp` and `nbf`, then requires the token's email to be at `ADMIN_EMAIL_DOMAIN`. If `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is missing, everyone gets a 403.
+
+1. Zero Trust → Access → Applications → add a **self-hosted** app with paths `greendegree.org/admin/payments` and `greendegree.pages.dev/admin/payments` (Access matches everything under a path). Add a policy: Allow, Emails ending in `@greendegree.org`.
+2. Copy the app's **Application Audience (AUD) tag** into `ACCESS_AUD`, and the team name (Zero Trust → Settings → Custom Pages, the part before `.cloudflareaccess.com`) into `ACCESS_TEAM_DOMAIN`. Set both for Production and Preview.
+
+The page can't be viewed locally without a real Access token; `bun run test` covers the checks.
 
 ---
 
