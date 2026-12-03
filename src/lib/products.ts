@@ -3,7 +3,7 @@ export interface Product {
   name: string;
   description: string;
   price: number;
-  collection: 'Kite' | 'Denim' | 'Parachute';
+  collection: 'Kite' | 'Denim' | 'Paraglider';
   materials: string;
   colourPattern: string;
   slug: string;
@@ -41,11 +41,11 @@ const MOCK_PRODUCTS: Product[] = [
   },
   {
     id: 'mock-3',
-    name: 'Parachute Handbag',
-    description: 'Lightweight and surprisingly spacious, this handbag is cut from decommissioned parachute fabric. The ripstop weave makes it tough enough for everyday use.',
+    name: 'Paraglider Handbag',
+    description: 'Lightweight and surprisingly spacious, this handbag is cut from decommissioned paraglider fabric. The ripstop weave makes it tough enough for everyday use.',
     price: 2500,
-    collection: 'Parachute',
-    materials: 'Rescued parachute nylon, brass hardware',
+    collection: 'Paraglider',
+    materials: 'Rescued paraglider nylon, brass hardware',
     colourPattern: 'yellow',
     slug: 'parachute-handbag-yellow',
     imageUrl: '/images/product-parachute-handbag.jpeg',
