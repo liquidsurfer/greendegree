@@ -1219,6 +1219,16 @@ const donateSchema = {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cut) ? cut : '';
   }
 
+  /* Returns this tab has already handled, as "attempt:signal" (last 10). */
+  function handledReturns() {
+    var list;
+    try { list = JSON.parse(sessionStorage.getItem('gd_returns') || '[]'); } catch (e) { list = []; }
+    return Array.isArray(list) ? list : [];
+  }
+
+  /* Set when Yoco sends us a return we've already handled: see the end. */
+  var bounced = false;
+
   function recordReturn(signal) {
     var attempt = cleanAttempt(params.get('attempt'));
     if (!attempt) {
@@ -1226,6 +1236,11 @@ const donateSchema = {
     }
     if (!attempt) return;
     try { sessionStorage.removeItem('gd_attempt'); } catch (e) {}
+    var key = attempt + ':' + signal;
+    var seen = handledReturns();
+    if (seen.indexOf(key) !== -1) { bounced = true; return; }
+    seen.push(key);
+    try { sessionStorage.setItem('gd_returns', JSON.stringify(seen.slice(-10))); } catch (e) {}
     fetch('/api/confirm', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1268,6 +1283,19 @@ const donateSchema = {
     setTimeout(function () { cancelledEl.textContent = 'No payment was made.'; }, 300);
     recordReturn('cancel');
     history.replaceState(null, '', window.location.pathname);
+  }
+
+  /* Back-arrow loop. The Yoco checkout sits right behind this page in history
+     (we left with replace(), Yoco came back with a new entry). Back loads it,
+     and Yoco sends a finished checkout straight back to its return URL, so the
+     donor lands here again with a return we've already handled. Step over that
+     Yoco entry to the page before it. Only when the Navigation API confirms
+     the shape: no forward entry (Yoco's redirect cut it off) and nothing
+     same-origin behind us (Yoco is). Otherwise stay: no harm, just no skip.
+     Navigation only: nothing here ever starts a payment. */
+  var nav = window.navigation;
+  if (bounced && nav && nav.canGoForward === false && nav.canGoBack === false) {
+    history.go(-2);
   }
 
   document.getElementById('dn-fail-retry').addEventListener('click', function () {
