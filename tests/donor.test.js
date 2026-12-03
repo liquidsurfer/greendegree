@@ -212,7 +212,7 @@ describe('admin: totals, health and donors (real SQLite)', () => {
 
     // Column order: amount is the last header and the last cell of every row.
     const heads = [...html.match(/<table class="ad-table ad-ledger">[\s\S]*?<\/thead>/)[0].matchAll(/<th scope="col"[^>]*>([^<]+)/g)].map((m) => m[1].trim());
-    assert.deepEqual(heads, ['date', 'donor', 'contact', 'status', 'yoco status', 'via', 'refunded', 'amount']);
+    assert.deepEqual(heads, ['date', 'donor', 'contact', 'status', 'yoco status', 'via', 'for yoco', 'refunded', 'amount']);
     for (const row of html.match(/<tbody>[\s\S]*?<\/tbody>/g).at(-1).split('</tr>').slice(0, -1)) {
       assert.match(row, /<td class="ad-num ad-col-amount">R[\d,.]+<\/td>\s*$/);
     }
