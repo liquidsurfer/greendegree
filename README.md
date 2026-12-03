@@ -123,6 +123,10 @@ npx wrangler d1 execute greendegree --remote --command "SELECT status, count(*) 
 
 Rows stuck on `created` were left before payment. They become `abandoned` when Yoco sends `checkout.expired`.
 
+`donor_name` and `donor_contact` (migration 0003) are optional and usually NULL. On `/donate`, after the amount, the donor can add a name and an email or phone, or skip. The page calls `/api/charge` as before, then `/api/donor` with the returned `attemptId`. That endpoint cleans and caps the values and writes them once, only within 15 minutes of the attempt. `charge.js` never sees them.
+
+Migrations run in order: `0001`, then `0002` (refunds), then `0003` (donor details). Apply them to the live database **before** deploying code that needs them: `/admin/payments` reads all three. `/donate` keeps taking payments without them.
+
 In the Yoco app, confirm `greendegree.org` is listed under Checkout → Verified Domains. Live keys stay locked until a domain is verified, and a live checkout has to be referred from that domain.
 
 Register one webhook in the Yoco app (there is a limit of five) for `https://greendegree.org/api/yoco-webhook`, subscribed to `payment.succeeded`, `payment.failed`, and `checkout.expired`. Put the returned `whsec_…` value in `YOCO_WEBHOOK_SECRET`. The donor's return to `/donate` also updates the row, but the webhook is what records a payment when the browser never comes back. The thank-you screen is only the Yoco redirect, not the record.

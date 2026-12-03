@@ -1,0 +1,38 @@
+import { json, requestOriginAllowed } from '../../lib/yoco.js';
+import { saveDonorDetails } from '../../lib/donor-details.js';
+
+const MAX_BODY_BYTES = 4096;
+
+/**
+ * Optional donor name and contact for an attempt /api/charge just created.
+ * Separate from charge on purpose: nothing here can block or change a payment.
+ * The answer never says whether the attempt exists.
+ */
+export async function onRequestPost(context) {
+  const originCheck = requestOriginAllowed(context.request);
+  if (!originCheck.ok) {
+    return json({ error: 'Forbidden' }, originCheck.reason === 'mismatch' ? 403 : 400);
+  }
+
+  let body;
+  try {
+    const raw = await context.request.text();
+    if (raw.length > MAX_BODY_BYTES) return json({ error: 'Invalid request body' }, 413);
+    body = JSON.parse(raw);
+  } catch {
+    return json({ error: 'Invalid request body' }, 400);
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return json({ error: 'Invalid request body' }, 400);
+  }
+
+  const result = await saveDonorDetails(context.env, {
+    attemptId: body.attemptId,
+    name: body.name,
+    contact: body.contact,
+  });
+  if (result.ok) return json({ ok: true }, 200);
+  if (result.reason === 'invalid_contact') return json({ error: 'Invalid contact' }, 400);
+  if (result.reason === 'invalid_attempt') return json({ error: 'Invalid attempt' }, 400);
+  return json({ error: 'Could not save details' }, 503);
+}

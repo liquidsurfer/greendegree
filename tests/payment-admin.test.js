@@ -287,7 +287,9 @@ describe('admin page', () => {
     assert.match(html, /3 payments/);
     assert.match(html, /Dec 2026/);
     assert.match(html, /<dt>failed<\/dt><dd>2<\/dd>/);
-    assert.match(html, /<dt>created<\/dt><dd>0<\/dd>/);
+    assert.match(html, /<dt>attempts started<\/dt><dd>6<\/dd>/);
+    assert.match(html, /<dt>success rate<\/dt><dd>50%<\/dd>/);
+    assert.match(html, /<dt>cancelled or abandoned<\/dt><dd>1<\/dd>/);
     assert.match(html, /&lt;script&gt;/);
     assert.doesNotMatch(html, /<script>/);
     assert.match(html, /name="robots" content="noindex/);
