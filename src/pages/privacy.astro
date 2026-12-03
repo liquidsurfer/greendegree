@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { brand } from '../config/brand.ts';
+import { CONTACT_MAILTO, CONTACT_TO } from '../../lib/contact-recipients.js';
 ---
 
 <Layout title="Privacy Policy — green°" description="green° privacy policy — how we handle your data, what we collect, and the third-party services we use.">
@@ -29,14 +30,15 @@ import { brand } from '../config/brand.ts';
 
         <section class="legal-section">
           <h2>How your information is stored</h2>
-          <p>Contact form submissions are delivered to <a href={brand.email.contactHref}>{brand.email.contactLabel}</a> via <a href="https://formsubmit.co" target="_blank" rel="noopener">formsubmit.co</a>, a third-party form delivery service. We don't run a database — your message arrives in our inbox and that's where it lives.</p>
+          <p>Contact form submissions are delivered to <a href={CONTACT_MAILTO}>{CONTACT_TO}</a> via <a href="https://formsubmit.co" target="_blank" rel="noopener">formsubmit.co</a>, a third-party form delivery service. We don't run a database — your message arrives in our inbox and that's where it lives.</p>
           <p>We keep enquiry emails only as long as is reasonably necessary to handle your request.</p>
         </section>
 
         <section class="legal-section">
           <h2>Third parties we use</h2>
-          <p>We work with two external services that may process your data:</p>
+          <p>We work with three external services that may process your data:</p>
           <ul>
+            <li><strong>Cloudflare Turnstile</strong> — checks that the person sending the contact form is not an automated spam bot. Cloudflare looks at technical details from your browser to do this. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare's privacy policy</a>.</li>
             <li><strong>formsubmit.co</strong> — routes contact form submissions to our email. See their <a href="https://formsubmit.co/privacy.pdf" target="_blank" rel="noopener">privacy policy</a>.</li>
             <li><strong>Yoco</strong> — processes donation payments. See <a href="https://www.yoco.com/za/legal/privacy-policy/" target="_blank" rel="noopener">Yoco's privacy policy</a>.</li>
           </ul>

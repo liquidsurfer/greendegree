@@ -1,6 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import { brand } from '../config/brand.ts';
+import { CONTACT_MAILTO, CONTACT_TO } from '../../lib/contact-recipients.js';
 
 // Public Turnstile site key, read at build time. Empty = no widget (the
 // server then skips verification until TURNSTILE_SECRET_KEY is set too).
@@ -20,6 +20,21 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '').trim(
   </div>
 
   <div class="ct-form-wrap" id="ct-form-wrap">
+    {/* Without JS the spam check cannot run. Be upfront, and show the
+        server's redirect outcome with :target (no script needed). */}
+    <noscript>
+      <div class="ct-nojs">
+        <div class="ct-nojs__result" id="ct-nojs-sent">
+          <p class="ct-error__title">thank you.</p>
+          <p class="ct-error__sub">Anne and Cheryl will be in touch soon.</p>
+        </div>
+        <div class="ct-nojs__result" id="ct-nojs-error">
+          <p class="ct-error__title">that didn&rsquo;t send.</p>
+        </div>
+        <p class="ct-error__sub">This form needs JavaScript turned on for its spam check. Without it, email us at <a class="ct-nojs__mail" href={CONTACT_MAILTO}>{CONTACT_TO}</a>.</p>
+      </div>
+    </noscript>
+
     <form class="ct-form" id="ct-form" action="/api/contact" method="POST">
       <!-- Honeypot: off-screen and skipped by keyboard and screen readers. Scripts fill it; the server drops those. -->
       <div class="ct-hp" aria-hidden="true">
@@ -68,11 +83,11 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '').trim(
       <div class="ct-error" id="ct-error" role="alert" tabindex="-1" hidden>
         <p class="ct-error__title">that didn&rsquo;t send.</p>
         <p class="ct-error__sub" id="ct-error-sub" data-default="Something went wrong on our side. Your message is still here, so try again in a minute or email it to us.">Something went wrong on our side. Your message is still here, so try again in a minute or email it to us.</p>
-        <a class="ct-error__mail" id="ct-error-mail" href={brand.email.contactHref}>email {brand.email.contactLabel} →</a>
+        <a class="ct-error__mail" id="ct-error-mail" href={CONTACT_MAILTO}>email {CONTACT_TO} →</a>
       </div>
     </form>
 
-    <div class="ct-success" id="ct-success" aria-live="polite" hidden>
+    <div class="ct-success" id="ct-success" aria-live="polite" tabindex="-1" hidden>
       <p class="ct-success__title">thank you.</p>
       <p class="ct-success__sub">Anne and Cheryl will be in touch soon.</p>
       <a href="/contact" class="ct-success__reset">send another →</a>
@@ -117,6 +132,7 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '').trim(
   function showSuccess() {
     form.hidden = true;
     success.hidden = false;
+    success.focus();
   }
 
   // mailto: carrying what they typed, so nothing is lost if sending fails.
@@ -315,8 +331,17 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '').trim(
 .ct-submit[aria-busy="true"] { cursor: progress; }
 
 /* ---- Error state ---- */
+.ct-form[hidden],
 .ct-error[hidden],
 .ct-success[hidden] { display: none; }
+.ct-success:focus { outline: none; }
+
+/* ---- No-JS note and outcome ---- */
+.ct-nojs { display: flex; flex-direction: column; gap: 12px; margin-bottom: 40px; }
+.ct-nojs__result { display: none; scroll-margin-top: 96px; }
+.ct-nojs__result:target { display: flex; flex-direction: column; gap: 12px; }
+.ct-nojs__mail { color: var(--color-denim); overflow-wrap: anywhere; }
+.ct-nojs__mail:hover { color: var(--color-ink); }
 .ct-error { display: flex; flex-direction: column; gap: 12px; }
 .ct-error:focus { outline: none; }
 .ct-error__title {

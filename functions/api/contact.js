@@ -4,6 +4,7 @@ import {
   deliverViaFormSubmit,
   looksAutomated,
   rateLimited,
+  readBodyCapped,
   readTurnstileSecret,
   validateContact,
   verifyTurnstile,
@@ -13,8 +14,8 @@ import {
  * POST /api/contact
  *
  * The contact page posts here, by fetch when JS runs (Accept: application/json)
- * or as a plain form post otherwise. Order: origin, size, rate limit, bot
- * signals, fields, Turnstile, then delivery. Spam stops before it is sent on.
+ * or as a plain form post otherwise. Order: origin, size, bot signals, fields,
+ * rate limit, Turnstile, then delivery. Spam stops before it is sent on.
  *
  * Error codes the page knows: invalid, verify, unavailable, rate_limited.
  */
@@ -27,18 +28,17 @@ export async function onRequestPost(context) {
   if (!originCheck.ok) return reply('invalid');
   const { origin } = originCheck;
 
-  const length = Number(request.headers.get('Content-Length') || 0);
-  if (length > MAX_BODY_BYTES) return reply('invalid');
-
-  const ip = request.headers.get('CF-Connecting-IP') || '';
-  if (rateLimited(ip)) {
-    console.warn('Contact: rate limited');
-    return reply('rate_limited');
-  }
+  // Cheap early refusal when the client admits a big body; the streamed read
+  // below enforces the cap either way.
+  const declared = Number(request.headers.get('Content-Length') || 0);
+  if (declared > MAX_BODY_BYTES) return reply('invalid');
 
   let fields;
   try {
-    const form = await request.formData();
+    const bytes = await readBodyCapped(request, MAX_BODY_BYTES);
+    if (!bytes) return reply('invalid');
+    const contentType = request.headers.get('Content-Type') || '';
+    const form = await new Response(bytes, { headers: { 'Content-Type': contentType } }).formData();
     fields = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === 'string'));
   } catch {
     return reply('invalid');
@@ -56,20 +56,28 @@ export async function onRequestPost(context) {
     return reply('invalid');
   }
 
+  // Counted only for well-formed messages, so junk posts cannot lock out a
+  // real person sharing the same address.
+  const ip = request.headers.get('CF-Connecting-IP') || '';
+  if (rateLimited(ip)) {
+    console.warn('Contact: rate limited');
+    return reply('rate_limited');
+  }
+
   const secret = readTurnstileSecret(env?.TURNSTILE_SECRET_KEY);
   if (secret) {
     const verdict = await verifyTurnstile({
       secret,
       token: fields['cf-turnstile-response'],
       ip,
-      idempotencyKey: crypto.randomUUID(),
+      hostname: new URL(origin).hostname,
     });
     if (!verdict.ok) {
       console.warn('Contact: Turnstile did not pass', { reason: verdict.reason, codes: verdict.codes });
       return reply(verdict.reason === 'unavailable' ? 'unavailable' : 'verify');
     }
   } else {
-    console.error('Contact: TURNSTILE_SECRET_KEY is not set. Sending without bot verification.');
+    console.error('Contact: TURNSTILE_SECRET_KEY is not set. Bot verification is off.');
   }
 
   const sent = await deliverViaFormSubmit({
@@ -82,6 +90,7 @@ export async function onRequestPost(context) {
     return reply('unavailable');
   }
 
+  if (!secret) console.warn('Contact: message sent WITHOUT Turnstile verification (secret not set)');
   return reply(null);
 }
 
@@ -91,8 +100,12 @@ function respond({ wantsJson, error, origin }) {
   if (wantsJson) {
     return error ? json({ ok: false, error }, STATUS[error] || 400) : json({ ok: true }, 200);
   }
-  // No-JS form post: send the visitor back to the page with the outcome.
-  const location = `${origin}/contact?${error ? `error=${error}` : 'sent=1'}`;
+  // No-JS form post: back to the page. The fragment lets CSS show the
+  // outcome without scripts (see the <noscript> block in contact.astro);
+  // the query lets the page script show the specific message.
+  const location = error
+    ? `${origin}/contact?error=${error}#ct-nojs-error`
+    : `${origin}/contact?sent=1#ct-nojs-sent`;
   return new Response(null, { status: 303, headers: { Location: location, 'Cache-Control': 'no-store' } });
 }
 

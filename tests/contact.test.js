@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { onRequestPost as contact } from '../functions/api/contact.js';
+import { CONTACT_CC, CONTACT_TO } from '../lib/contact-recipients.js';
 import {
   formSubmitUrl,
+  isTestSecret,
   looksAutomated,
   rateLimited,
   resetRateLimit,
@@ -42,7 +44,7 @@ function mockFetch({ siteverify, formsubmit }) {
 }
 
 const ok = (data) => new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
-const passVerify = () => ok({ success: true, action: 'contact', 'error-codes': [] });
+const passVerify = () => ok({ success: true, action: 'contact', hostname: 'greendegree.org', 'error-codes': [] });
 const passSend = () => ok({ success: 'true', message: 'The form was submitted successfully.' });
 
 function post(fields, { json = true, headers = {}, ip = '203.0.113.7' } = {}) {
@@ -90,9 +92,15 @@ describe('field checks', () => {
   });
 
   it('only sends to a plain email or alias', () => {
-    assert.equal(formSubmitUrl(undefined), 'https://formsubmit.co/ajax/anne@greendegree.org');
+    assert.equal(formSubmitUrl(undefined), `https://formsubmit.co/ajax/${CONTACT_TO}`);
     assert.equal(formSubmitUrl(' a1b2c3d4e5 '), 'https://formsubmit.co/ajax/a1b2c3d4e5');
-    assert.equal(formSubmitUrl('../evil?x=1'), 'https://formsubmit.co/ajax/anne@greendegree.org');
+    assert.equal(formSubmitUrl('../evil?x=1'), `https://formsubmit.co/ajax/${CONTACT_TO}`);
+  });
+
+  it('recognises only Cloudflare dummy secrets as test secrets', () => {
+    assert.equal(isTestSecret('1x0000000000000000000000000000000AA'), true);
+    assert.equal(isTestSecret('2x0000000000000000000000000000000AA'), true);
+    assert.equal(isTestSecret(SECRET), false);
   });
 
   it('rate limits a burst from one address', () => {
@@ -104,7 +112,7 @@ describe('field checks', () => {
 });
 
 describe('POST /api/contact', () => {
-  it('verifies the token, then forwards to FormSubmit with Cheryl copied', async () => {
+  it('verifies the token, then forwards to the configured recipients', async () => {
     mockFetch({ siteverify: passVerify, formsubmit: passSend });
     const res = await run(post(GOOD));
     assert.equal(res.status, 200);
@@ -114,10 +122,11 @@ describe('POST /api/contact', () => {
     assert.equal(calls[0].body.secret, SECRET);
     assert.equal(calls[0].body.response, 'token-abc');
     assert.equal(calls[0].body.remoteip, '203.0.113.7');
+    assert.equal(calls[0].body.idempotency_key, undefined);
 
     const sent = calls[1];
-    assert.equal(sent.url, 'https://formsubmit.co/ajax/anne@greendegree.org');
-    assert.equal(sent.body._cc, 'cheryl@greendegree.org');
+    assert.equal(sent.url, `https://formsubmit.co/ajax/${CONTACT_TO}`);
+    assert.equal(sent.body._cc, CONTACT_CC.length ? CONTACT_CC.join(',') : undefined);
     assert.equal(sent.body._replyto, 'thandi@example.com');
     assert.equal(sent.body.message, GOOD.message);
     assert.equal(sent.body.website, undefined);
@@ -157,10 +166,21 @@ describe('POST /api/contact', () => {
     assert.equal(calls.filter((c) => c.host === 'formsubmit.co').length, 0);
   });
 
-  it('rejects a token minted for another action', async () => {
+  it('rejects a token minted for another action or hostname', async () => {
     mockFetch({ siteverify: () => ok({ success: true, action: 'login' }), formsubmit: passSend });
-    const res = await run(post(GOOD));
+    let res = await run(post(GOOD));
     assert.deepEqual(await res.json(), { ok: false, error: 'verify' });
+
+    mockFetch({ siteverify: () => ok({ success: true, action: 'contact', hostname: 'evil.example' }), formsubmit: passSend });
+    res = await run(post(GOOD));
+    assert.deepEqual(await res.json(), { ok: false, error: 'verify' });
+    assert.equal(calls.filter((c) => c.host === 'formsubmit.co').length, 0);
+  });
+
+  it('lets Cloudflare test secrets through the hostname check (they answer example.com)', async () => {
+    mockFetch({ siteverify: () => ok({ success: true, action: 'contact', hostname: 'example.com' }), formsubmit: passSend });
+    const res = await run(post(GOOD), { TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA' });
+    assert.deepEqual(await res.json(), { ok: true });
   });
 
   it('says unavailable (not "you failed") when Turnstile cannot be reached', async () => {
@@ -208,6 +228,40 @@ describe('POST /api/contact', () => {
     assert.equal(calls.length, 0);
   });
 
+  it('caps a streamed body with no Content-Length', async () => {
+    mockFetch({ siteverify: passVerify, formsubmit: passSend });
+    const chunk = new TextEncoder().encode('message=' + 'x'.repeat(10_000));
+    let pulls = 0;
+    const stream = new ReadableStream({
+      pull(controller) {
+        pulls += 1;
+        if (pulls > 100) return controller.close();
+        controller.enqueue(chunk);
+      },
+    });
+    const request = new Request('https://greendegree.org/api/contact', {
+      method: 'POST',
+      headers: { Origin: 'https://greendegree.org', Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: stream,
+      duplex: 'half',
+    });
+    assert.equal(request.headers.get('Content-Length'), null);
+    const res = await run(request);
+    assert.equal(res.status, 400);
+    assert.ok(pulls < 10, `stopped reading early (pulled ${pulls} chunks)`);
+    assert.equal(calls.length, 0);
+  });
+
+  it('accepts a plain urlencoded post', async () => {
+    mockFetch({ siteverify: passVerify, formsubmit: passSend });
+    const request = new Request('https://greendegree.org/api/contact', {
+      method: 'POST',
+      headers: { Origin: 'https://greendegree.org', Accept: 'application/json' },
+      body: new URLSearchParams(GOOD),
+    });
+    assert.deepEqual(await (await run(request)).json(), { ok: true });
+  });
+
   it('returns 429 after a burst from one address', async () => {
     mockFetch({ siteverify: passVerify, formsubmit: passSend });
     for (let i = 0; i < 5; i++) await run(post(GOOD));
@@ -216,13 +270,21 @@ describe('POST /api/contact', () => {
     assert.deepEqual(await res.json(), { ok: false, error: 'rate_limited' });
   });
 
+  it('does not count junk posts toward the rate limit', async () => {
+    mockFetch({ siteverify: passVerify, formsubmit: passSend });
+    for (let i = 0; i < 20; i++) await run(post({ ...GOOD, email: 'nope' }));
+    for (let i = 0; i < 20; i++) await run(post({ ...GOOD, website: 'x' }));
+    const res = await run(post(GOOD));
+    assert.deepEqual(await res.json(), { ok: true });
+  });
+
   it('redirects plain form posts back to the page with the outcome', async () => {
     mockFetch({ siteverify: passVerify, formsubmit: passSend });
     let res = await run(post(GOOD, { json: false }));
     assert.equal(res.status, 303);
-    assert.equal(res.headers.get('Location'), 'https://greendegree.org/contact?sent=1');
+    assert.equal(res.headers.get('Location'), 'https://greendegree.org/contact?sent=1#ct-nojs-sent');
 
     res = await run(post({ ...GOOD, 'cf-turnstile-response': '' }, { json: false }));
-    assert.equal(res.headers.get('Location'), 'https://greendegree.org/contact?error=verify');
+    assert.equal(res.headers.get('Location'), 'https://greendegree.org/contact?error=verify#ct-nojs-error');
   });
 });
