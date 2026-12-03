@@ -89,6 +89,22 @@ not that we checked against live behaviour. Short names for the pages:
   separated by spaces, such as `v1,<sig>`. Compare in constant time. [verify]
 - Timestamp: accept up to 3 minutes of difference. Each retry is signed again with a new timestamp. [verify]
 
+## Refund event payload: what is and isn't stated
+
+Checked again on 2026-12-03 against all four refund event pages ([refund-event], [refund-failed-event],
+…/refund-notification-success-partial, …/refund-notification-failure-partial) and [refund-api].
+
+- Stated: `payload.id` is "the unique identifier for the object in the payload", which is the refund. `payload.amount`
+  is "The amount in cents". `payload.refundableAmount` (optional) is "The amount that can be refunded in cents".
+  `payload.metadata` carries `checkoutId` [listen]. Full and partial refunds use the same event types and schema.
+- **Not stated**: whether `payload.amount` is this refund's amount or the original payment total, and whether
+  `refundableAmount` is measured before or after this refund. None of the refund event pages has an example payload.
+- The refund API's only example shows `refundId: "rfd_abc123"` for a request of `amount: 10000` [refund-api]. That
+  suggests refund ids start with `rfd_`. It's an example, not a format guarantee.
+- What the ledger does: it treats `amount` as this refund's amount, keeps one row per refund id, and caps the total
+  at the payment amount (`MIN(amount_cents, SUM(...))`). It stores `refundableAmount` beside each refund and logs
+  both numbers (`payments_refund_recorded`), so the first real refund can be checked against the Yoco dashboard.
+
 ## Refunds and fees
 
 - Refund: `POST /api/checkouts/{id}/refund`, with an optional `amount` for a partial refund. Live checkouts only.
