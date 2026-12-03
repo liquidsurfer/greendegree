@@ -1,15 +1,29 @@
 import { ADMIN_HEADERS, adminAccess } from '../../../lib/payment-admin.js';
 
 /**
- * Guards everything under /admin/payments. GET and HEAD only. The only write
- * behind it is the automatic donor-details retention cleanup (lib/donor-retention.js).
+ * Guards everything under /admin/payments. GET and HEAD, plus POST to
+ * /admin/payments/recheck only (the "recheck with Yoco" button; recheck.js also
+ * checks the request is same-origin). The writes behind it are the automatic
+ * donor-details retention cleanup (lib/donor-retention.js) and the Yoco
+ * recheck (lib/payment-recheck.js).
  * Fail closed: no valid Cloudflare Access JWT for an allowed email, no page.
  */
+const POST_PATHS = new Set(['/admin/payments/recheck']);
+
+function methodAllowed(request) {
+  if (request.method === 'GET' || request.method === 'HEAD') return true;
+  if (request.method !== 'POST') return false;
+  try {
+    return POST_PATHS.has(new URL(request.url).pathname.replace(/\/+$/, ''));
+  } catch {
+    return false;
+  }
+}
 export async function onRequest(context) {
   const { request, env } = context;
 
   let response;
-  if (request.method !== 'GET' && request.method !== 'HEAD') {
+  if (!methodAllowed(request)) {
     response = new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
   } else {
     const access = await adminAccess(request, env);
