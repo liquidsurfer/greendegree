@@ -560,6 +560,10 @@ const donateSchema = {
 
   update(count);
 
+  // Back from Yoco can restore this page from the back/forward cache with the
+  // button still disabled from the click that left. Re-enable it.
+  window.addEventListener('pageshow', function () { setLoading(false); });
+
   // Yoco sends the donor back here. The query string is only a hint —
   // /api/confirm checks the checkout with Yoco and writes the outcome.
   var params = new URLSearchParams(window.location.search);
