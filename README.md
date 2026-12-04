@@ -43,12 +43,14 @@ No JS framework. No UI component library. Styling is a custom CSS design system 
 greendegree/
 ├── functions/api/charge.js         # Create a Yoco checkout and record the attempt
 ├── functions/api/confirm.js        # Donor returned; verify the checkout and update the row
+├── functions/api/reference.js      # Short donation reference (GD-7K4M) for the pay step, all payment methods
 ├── functions/api/yoco-webhook.js   # Signed Yoco webhook; authoritative payment outcome
 ├── functions/api/contact.js        # Contact form: spam checks, Turnstile, then FormSubmit
 ├── lib/contact.js                  # Contact validation, Turnstile verify, delivery
 ├── functions/admin/payments/       # Payments summary, CSV and "recheck with Yoco" (behind Cloudflare Access)
 ├── lib/yoco.js                     # Checkout API + webhook signature helpers
 ├── lib/payment-ledger.js           # D1 payment_attempts ledger
+├── lib/donation-reference.js       # Donation references (not donations): make, link to a card attempt, list
 ├── lib/payment-admin.js            # Queries, access check and HTML for /admin/payments
 ├── lib/donor-retention.js          # Retention period + automatic donor-details cleanup
 ├── migrations/                     # D1 SQL for payment_attempts
