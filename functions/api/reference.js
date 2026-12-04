@@ -44,7 +44,8 @@ export async function onRequestPost(context) {
   if (result.ok) {
     // Retention cleanup after the response is sent (at most once a day; see lib/donor-retention.js).
     context.waitUntil?.(maybeEraseExpiredDonorDetails(context.env));
-    return json({ reference: result.reference }, 200);
+    // The secret is for linking a card attempt later (/api/donor). Never shown to the donor.
+    return json({ reference: result.reference, secret: result.secret }, 200);
   }
   if (result.reason === 'invalid_amount') return json({ error: 'Amount out of range' }, 400);
   if (result.reason === 'invalid_contact') return json({ error: 'Invalid contact' }, 400);

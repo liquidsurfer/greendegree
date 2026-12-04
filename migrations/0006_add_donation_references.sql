@@ -11,6 +11,10 @@
 --   chosen on screen when the reference was made, not what arrived.
 --   donor_name / donor_contact are optional and erased after the same
 --   retention period as payment_attempts (lib/donor-retention.js).
+--   link_secret_hash: SHA-256 (hex) of a random secret handed only to the
+--   browser that made the reference. Linking a card attempt to the reference
+--   needs the secret, so knowing the short public code isn't enough. The
+--   secret itself is never stored, shown or logged.
 --
 -- payment_attempts.donation_reference: the reference a card attempt was made
 --   under. Written once by /api/donor right after /api/charge creates the row,
@@ -28,6 +32,7 @@ CREATE TABLE IF NOT EXISTS donation_references (
   currency TEXT NOT NULL DEFAULT 'ZAR' CHECK (length(currency) = 3),
   donor_name TEXT,
   donor_contact TEXT,
+  link_secret_hash TEXT NOT NULL,
   created_at TEXT NOT NULL,
   UNIQUE (tenant_id, reference)
 );

@@ -10,6 +10,7 @@ import { describe, it } from 'node:test';
 
 const ATTEMPT = '11111111-1111-4111-8111-111111111111';
 const REF = 'GD-7K4M';
+const SECRET = 'A'.repeat(21) + '_' + 'b'.repeat(20) + '-';
 const FLOW_URL = new URL('../src/scripts/donate/flow.js', import.meta.url);
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 let loads = 0;
@@ -105,7 +106,7 @@ async function loadDonate({
     let p;
     if (url === '/api/reference') {
       p = referenceStatus === 200
-        ? Promise.resolve({ ok: true, status: 200, json: async () => ({ reference: REF }) })
+        ? Promise.resolve({ ok: true, status: 200, json: async () => ({ reference: REF, secret: SECRET }) })
         : Promise.resolve({ ok: false, status: referenceStatus, json: async () => ({ error: 'x' }) });
     } else if (url === '/api/donor' && donorFails) {
       p = Promise.reject(new Error('offline'));
@@ -235,7 +236,7 @@ describe('donate flow: steps', () => {
     const page = await loadDonate({ storage: { gd_count: '30', gd_flow: JSON.stringify({ count: 30 }) } });
     assert.equal(page.text('[data-count]'), '5');
     assert.equal(page.storage.gd_count, undefined);
-    assert.equal(page.storage.gd_flow, JSON.stringify({ count: 5, name: '', contact: '', kind: 'email', ref: '' }));
+    assert.equal(page.storage.gd_flow, JSON.stringify({ count: 5, name: '', contact: '', kind: 'email', ref: '', refSecret: '' }));
   });
 });
 
@@ -296,7 +297,7 @@ describe('donate flow: card (Yoco)', () => {
     await page.settle();
     assert.deepEqual(page.urls(), ['/api/reference', '/api/charge', '/api/device', '/api/donor']);
     assert.deepEqual(page.body('/api/charge'), { amountInCents: 75000 }, 'charge body is unchanged');
-    assert.deepEqual(page.body('/api/donor'), { attemptId: ATTEMPT, name: 'Thandi', contact: 'thandi@example.org', reference: REF });
+    assert.deepEqual(page.body('/api/donor'), { attemptId: ATTEMPT, name: 'Thandi', contact: 'thandi@example.org', reference: REF, referenceSecret: SECRET });
     assert.equal(page.fetches.find((call) => call.url === '/api/donor').init.keepalive, true);
     assert.equal(page.redirectedTo, 'https://c.yoco.com/checkout/ch_abc');
   });
@@ -306,7 +307,7 @@ describe('donate flow: card (Yoco)', () => {
     await page.toPay();
     page.click('dn-pay-card');
     await page.settle();
-    assert.deepEqual(page.body('/api/donor'), { attemptId: ATTEMPT, name: '', contact: '', reference: REF });
+    assert.deepEqual(page.body('/api/donor'), { attemptId: ATTEMPT, name: '', contact: '', reference: REF, referenceSecret: SECRET });
   });
 
   it('anonymous with no reference goes straight to Yoco, no donor call', async () => {
@@ -327,7 +328,7 @@ describe('donate flow: card (Yoco)', () => {
     assert.equal(page.storage.gd_count, '6');
     assert.equal(page.storage.gd_depth, '3');
     assert.equal(page.storage.gd_attempt, ATTEMPT);
-    assert.deepEqual(JSON.parse(page.storage.gd_flow), { count: 6, name: 'Sipho', contact: '', kind: 'email', ref: REF });
+    assert.deepEqual(JSON.parse(page.storage.gd_flow), { count: 6, name: 'Sipho', contact: '', kind: 'email', ref: REF, refSecret: SECRET });
   });
 
   it('Back from Yoco (pageshow) re-enables a button the click had disabled', async () => {
@@ -364,7 +365,7 @@ describe('donate flow: card (Yoco)', () => {
 });
 
 describe('donate flow: Yoco returns', () => {
-  const flow = JSON.stringify({ count: 8, name: 'Sipho', contact: '', kind: 'email', ref: REF });
+  const flow = JSON.stringify({ count: 8, name: 'Sipho', contact: '', kind: 'email', ref: REF, refSecret: SECRET });
 
   it('?failed=true: the pay step with the declined note, answers restored, focus on the note', async () => {
     const page = await loadDonate({ search: '?failed=true', storage: { gd_count: '12', gd_flow: flow } });
@@ -373,6 +374,7 @@ describe('donate flow: Yoco returns', () => {
     assert.match(page.el('dn-fail-sub').textContent, /^Nothing was taken from your account/);
     assert.equal(page.text('[data-amt]'), 'R1 800');
     assert.equal(page.text('[data-ref]'), REF, 'same reference');
+    assert.ok(!page.text('[data-ref]').includes(SECRET), 'the secret is never painted');
     assert.equal(page.focused, 'dn-fail-title');
     assert.equal(page.storage.gd_count, undefined, 'saved count is cleared once read');
     page.click('dn-retry');
@@ -401,6 +403,14 @@ describe('donate flow: Yoco returns', () => {
 
     const lost = await loadDonate({ search: '?donated=true' });
     assert.equal(lost.el('dn-donesub').textContent, 'Your donation is on its way.');
+  });
+
+  it('a card retry after a failed return still links with the restored secret', async () => {
+    const page = await loadDonate({ search: '?failed=true', storage: { gd_flow: flow } });
+    page.click('dn-retry');
+    page.click('dn-pay-card');
+    await page.settle();
+    assert.equal(page.body('/api/donor').referenceSecret, SECRET);
   });
 
   it('after success, back to a step entry never reopens the pay step', async () => {

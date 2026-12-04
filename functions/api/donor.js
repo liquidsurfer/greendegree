@@ -32,7 +32,7 @@ export async function onRequestPost(context) {
   // The reference link is best effort and independent of the details: an
   // anonymous donor still has one, and a bad reference never blocks the details.
   if (body.reference !== undefined && body.reference !== null && body.reference !== '') {
-    await linkAttemptToReference(context.env, { attemptId: body.attemptId, reference: body.reference });
+    await linkAttemptToReference(context.env, { attemptId: body.attemptId, reference: body.reference, secret: body.referenceSecret });
   }
 
   const result = await saveDonorDetails(context.env, {

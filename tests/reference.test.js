@@ -14,6 +14,8 @@ import {
   REFERENCE_ALPHABET,
   referenceRateLimited,
   resetReferenceRateLimit,
+  hashSecret,
+  SECRET_RE,
 } from '../lib/donation-reference.js';
 import { eraseExpiredDonorDetails, resetRetentionGuard } from '../lib/donor-retention.js';
 import { loadSummary, referencesSection } from '../lib/payment-admin.js';
@@ -118,7 +120,10 @@ describe('reference: create', () => {
     const result = await createReference({ DB: db }, { amountInCents: 75000, name: '  Thandi ', contact: 'thandi@example.com' });
     assert.equal(result.ok, true);
     assert.ok(isReference(result.reference));
+    assert.match(result.secret, SECRET_RE);
     const [row] = db.refs();
+    assert.equal(row.link_secret_hash, await hashSecret(result.secret), 'only the hash is stored');
+    assert.ok(!Object.values(row).includes(result.secret));
     assert.equal(row.reference, result.reference);
     assert.equal(row.amount_cents, 75000);
     assert.equal(row.donor_name, 'Thandi');
@@ -166,7 +171,8 @@ describe('reference: /api/reference', () => {
     assert.equal(res.headers.get('Cache-Control'), 'no-store');
     const body = await res.json();
     assert.ok(isReference(body.reference));
-    assert.deepEqual(Object.keys(body), ['reference']);
+    assert.match(body.secret, SECRET_RE);
+    assert.deepEqual(Object.keys(body).sort(), ['reference', 'secret']);
   });
 
   it('is same-origin only', async () => {
@@ -202,21 +208,21 @@ describe('reference: /api/reference', () => {
 describe('reference: linking a card attempt', () => {
   it('links once, via /api/donor, even for an anonymous donor', async () => {
     const db = sqliteDb([attempt()]);
-    const { reference: ref } = await createReference({ DB: db }, { amountInCents: 75000 });
-    const res = await post(donor, '/api/donor', { attemptId: ATTEMPT, name: '', contact: '', reference: ref }, { db });
+    const { reference: ref, secret } = await createReference({ DB: db }, { amountInCents: 75000 });
+    const res = await post(donor, '/api/donor', { attemptId: ATTEMPT, name: '', contact: '', reference: ref, referenceSecret: secret }, { db });
     assert.equal(res.status, 200);
     assert.equal(db.attempt(ATTEMPT).donation_reference, ref);
 
-    const { reference: other } = await createReference({ DB: db }, { amountInCents: 75000 });
-    assert.deepEqual(await linkAttemptToReference({ DB: db }, { attemptId: ATTEMPT, reference: other }), { ok: true, saved: false });
+    const other = await createReference({ DB: db }, { amountInCents: 75000 });
+    assert.deepEqual(await linkAttemptToReference({ DB: db }, { attemptId: ATTEMPT, reference: other.reference, secret: other.secret }), { ok: true, saved: false });
     assert.equal(db.attempt(ATTEMPT).donation_reference, ref);
   });
 
   it('never changes status or amount', async () => {
     const db = sqliteDb([attempt()]);
     const before = db.attempt(ATTEMPT);
-    const { reference: ref } = await createReference({ DB: db }, { amountInCents: 15000 });
-    await linkAttemptToReference({ DB: db }, { attemptId: ATTEMPT, reference: ref });
+    const { reference: ref, secret } = await createReference({ DB: db }, { amountInCents: 15000 });
+    await linkAttemptToReference({ DB: db }, { attemptId: ATTEMPT, reference: ref, secret });
     const after = db.attempt(ATTEMPT);
     assert.deepEqual({ ...after, donation_reference: null }, before);
   });
@@ -224,18 +230,21 @@ describe('reference: linking a card attempt', () => {
   it('skips unknown references, stale attempts and stale references', async () => {
     const now = Date.now();
     const db = sqliteDb([attempt({ attempted_at: new Date(now - 16 * 60 * 1000).toISOString() })]);
-    const { reference: ref } = await createReference({ DB: db }, { amountInCents: 15000 });
-    assert.deepEqual(await linkAttemptToReference({ DB: db }, { attemptId: ATTEMPT, reference: ref }, now), { ok: true, saved: false });
+    const { reference: ref, secret } = await createReference({ DB: db }, { amountInCents: 15000 });
+    assert.deepEqual(await linkAttemptToReference({ DB: db }, { attemptId: ATTEMPT, reference: ref, secret }, now), { ok: true, saved: false });
 
     const fresh = sqliteDb([attempt()]);
-    assert.deepEqual(await linkAttemptToReference({ DB: fresh }, { attemptId: ATTEMPT, reference: 'GD-ZZZZ' }), { ok: true, saved: false });
+    assert.deepEqual(await linkAttemptToReference({ DB: fresh }, { attemptId: ATTEMPT, reference: 'GD-ZZZZ', secret }), { ok: true, saved: false });
     const old = await createReference({ DB: fresh }, { amountInCents: 15000 }, now - LINK_WINDOW_MS - 1000);
-    assert.deepEqual(await linkAttemptToReference({ DB: fresh }, { attemptId: ATTEMPT, reference: old.reference }, now), { ok: true, saved: false });
+    assert.deepEqual(await linkAttemptToReference({ DB: fresh }, { attemptId: ATTEMPT, reference: old.reference, secret: old.secret }, now), { ok: true, saved: false });
   });
 
   it('rejects malformed input, and a bad reference never blocks the donor details', async () => {
     assert.deepEqual(await linkAttemptToReference({}, { attemptId: 'x', reference: 'GD-2222' }), { ok: false, reason: 'invalid_attempt' });
     assert.deepEqual(await linkAttemptToReference({}, { attemptId: ATTEMPT, reference: 'nope' }), { ok: false, reason: 'invalid_reference' });
+    for (const secret of [undefined, '', 'short', 'x'.repeat(43) + '!', 42]) {
+      assert.deepEqual(await linkAttemptToReference({}, { attemptId: ATTEMPT, reference: 'GD-2222', secret }), { ok: false, reason: 'invalid_secret' });
+    }
     const db = sqliteDb([attempt()]);
     const res = await post(donor, '/api/donor', { attemptId: ATTEMPT, name: 'Thandi', contact: '', reference: 'nope' }, { db });
     assert.equal(res.status, 200);
@@ -244,7 +253,27 @@ describe('reference: linking a card attempt', () => {
 
   it('does nothing before migration 0006', async () => {
     const db = sqliteDb([attempt()], BASE);
-    assert.deepEqual(await linkAttemptToReference({ DB: db }, { attemptId: ATTEMPT, reference: 'GD-2222' }), { ok: true, saved: false });
+    assert.deepEqual(await linkAttemptToReference({ DB: db }, { attemptId: ATTEMPT, reference: 'GD-2222', secret: 'a'.repeat(43) }), { ok: true, saved: false });
+  });
+
+  it('knowing only the public code is not enough: a wrong or missing secret never links', async () => {
+    const db = sqliteDb([attempt()]);
+    const mine = await createReference({ DB: db }, { amountInCents: 75000, name: 'Thandi' });
+    const theirs = await createReference({ DB: db }, { amountInCents: 15000 });
+    // someone with their own fresh attempt and someone else's secret, or none
+    assert.deepEqual(await linkAttemptToReference({ DB: db }, { attemptId: ATTEMPT, reference: mine.reference, secret: theirs.secret }), { ok: true, saved: false });
+    const res = await post(donor, '/api/donor', { attemptId: ATTEMPT, name: '', contact: '', reference: mine.reference }, { db });
+    assert.equal(res.status, 200, 'the answer gives nothing away');
+    assert.equal(db.attempt(ATTEMPT).donation_reference, null);
+    assert.deepEqual(await linkAttemptToReference({ DB: db }, { attemptId: ATTEMPT, reference: mine.reference, secret: mine.secret }), { ok: true, saved: true });
+  });
+
+  it('the secret never reaches the admin list', async () => {
+    const db = sqliteDb();
+    const made = await createReference({ DB: db }, { amountInCents: 15000 });
+    const [row] = await loadReferences({ DB: db });
+    assert.ok(!('link_secret_hash' in row));
+    assert.ok(!JSON.stringify(row).includes(made.secret));
   });
 });
 
@@ -260,7 +289,7 @@ describe('reference: not a donation', () => {
   it('admin list shows the newest linked card status, or null', async () => {
     const db = sqliteDb([attempt({ status: 'succeeded' })]);
     const card = await createReference({ DB: db }, { amountInCents: 75000, name: 'Thandi' });
-    await linkAttemptToReference({ DB: db }, { attemptId: ATTEMPT, reference: card.reference });
+    await linkAttemptToReference({ DB: db }, { attemptId: ATTEMPT, reference: card.reference, secret: card.secret });
     const offline = await createReference({ DB: db }, { amountInCents: 15000 }, Date.now() + 1000);
     const rows = await loadReferences({ DB: db });
     assert.deepEqual(rows.map((r) => [r.reference, r.card_status]), [[offline.reference, null], [card.reference, 'succeeded']]);

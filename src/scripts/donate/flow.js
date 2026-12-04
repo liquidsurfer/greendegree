@@ -51,7 +51,9 @@ const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
 const desk = window.matchMedia('(min-width: 900px)');
 const finePointer = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-const st = { count: 5, name: '', contact: '', kind: 'email', ref: '', step: 'amount' };
+/* refSecret: proves to /api/donor that this tab made the reference. Never shown. */
+const st = { count: 5, name: '', contact: '', kind: 'email', ref: '', refSecret: '', step: 'amount' };
+const SECRET_RE = /^[A-Za-z0-9_-]{43}$/;
 
 /* ---------- storage (sessionStorage: this tab only) ---------- */
 function store(key, value) { try { sessionStorage.setItem(key, value); } catch (e) { /* private mode */ } }
@@ -59,7 +61,7 @@ function read(key) { try { return sessionStorage.getItem(key); } catch (e) { ret
 function drop(key) { try { sessionStorage.removeItem(key); } catch (e) { /* private mode */ } }
 
 function saveFlow() {
-  store(FLOW_KEY, JSON.stringify({ count: st.count, name: st.name, contact: st.contact, kind: st.kind, ref: st.ref }));
+  store(FLOW_KEY, JSON.stringify({ count: st.count, name: st.name, contact: st.contact, kind: st.kind, ref: st.ref, refSecret: st.refSecret }));
 }
 function loadFlow() {
   let saved;
@@ -74,7 +76,10 @@ function restore(saved) {
   if (typeof saved.name === 'string') st.name = saved.name.slice(0, 80);
   if (typeof saved.contact === 'string') st.contact = saved.contact.slice(0, 254);
   if (saved.kind === 'cell' || saved.kind === 'email') st.kind = saved.kind;
-  if (typeof saved.ref === 'string' && REF_RE.test(saved.ref)) st.ref = saved.ref;
+  if (typeof saved.ref === 'string' && REF_RE.test(saved.ref)) {
+    st.ref = saved.ref;
+    st.refSecret = typeof saved.refSecret === 'string' && SECRET_RE.test(saved.refSecret) ? saved.refSecret : '';
+  }
 }
 
 /* ---------- painting ---------- */
@@ -395,6 +400,7 @@ function ensureRef() {
     .then((data) => {
       if (data && typeof data.reference === 'string' && REF_RE.test(data.reference)) {
         st.ref = data.reference;
+        st.refSecret = typeof data.secret === 'string' && SECRET_RE.test(data.secret) ? data.secret : '';
         saveFlow();
         paint();
       }
@@ -444,7 +450,7 @@ function saveDetails(attemptId) {
     method: 'POST',
     keepalive: true,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ attemptId, name: st.name, contact: st.contact, reference: st.ref || undefined }),
+    body: JSON.stringify({ attemptId, name: st.name, contact: st.contact, reference: st.ref || undefined, referenceSecret: st.refSecret || undefined }),
   }).catch(() => {});
   const timeout = new Promise((resolve) => { setTimeout(resolve, 1500); });
   return Promise.race([sent, timeout]);
