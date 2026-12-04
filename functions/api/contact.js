@@ -1,11 +1,11 @@
 import { json, requestOriginAllowed } from '../../lib/yoco.js';
 import {
   MAX_BODY_BYTES,
-  deliverViaFormSubmit,
+  deliverViaResend,
   looksAutomated,
   rateLimited,
   readBodyCapped,
-  readTurnstileSecret,
+  readSecret,
   validateContact,
   verifyTurnstile,
 } from '../../lib/contact.js';
@@ -45,10 +45,10 @@ export async function onRequestPost(context) {
  *   turnstile_invalid-input-secret         TURNSTILE_SECRET_KEY is wrong (another widget's, or the site key)
  *   turnstile_missing-input-secret         the secret reached Cloudflare empty
  *   turnstile_internal-error               Cloudflare fault on their side
- *   formsubmit_not_activated               hello@ has not clicked FormSubmit's "Activate Form" email
- *   formsubmit_refused                     FormSubmit said no for another reason (see detail)
- *   formsubmit_non_json                    FormSubmit answered with an HTML page (see detail for status)
- *   formsubmit_network, formsubmit_timeout FormSubmit could not be reached
+ *   resend_no_key                          RESEND_API_KEY is not set for this environment
+ *   resend_http_<status>                   Resend refused (401/403 key or domain, 422 bad field,
+ *                                          429 its rate limit, 5xx its fault); detail has its error name
+ *   resend_network, resend_timeout         Resend could not be reached
  *   exception                              an unexpected error in this function
  */
 function logUnavailable(cause, extra = {}) {
@@ -98,7 +98,7 @@ async function handle(context, reply) {
     return reply('rate_limited');
   }
 
-  const secret = readTurnstileSecret(env?.TURNSTILE_SECRET_KEY);
+  const secret = readSecret(env?.TURNSTILE_SECRET_KEY);
   if (secret) {
     const verdict = await verifyTurnstile({
       secret,
@@ -118,11 +118,7 @@ async function handle(context, reply) {
     console.error('Contact: TURNSTILE_SECRET_KEY is not set. Bot verification is off.');
   }
 
-  const sent = await deliverViaFormSubmit({
-    target: env?.FORMSUBMIT_TARGET,
-    origin,
-    message: checked.value,
-  });
+  const sent = await deliverViaResend({ apiKey: env?.RESEND_API_KEY, message: checked.value });
   if (!sent.ok) {
     logUnavailable(sent.cause, { detail: sent.detail });
     return reply('unavailable');
