@@ -43,14 +43,6 @@
   border: 0;
 }
 
-/* Copy still to be written by Sam or Anne. Never ship these to main. */
-.dn-tbw {
-  background: rgba(179, 51, 51, 0.08);
-  outline: 1px dashed rgba(179, 51, 51, 0.45);
-  color: #8c2f2f;
-  font-style: normal;
-}
-
 [hidden] { display: none !important; }
 
 /* ---------- screens ---------- */

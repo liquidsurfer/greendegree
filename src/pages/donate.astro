@@ -58,7 +58,6 @@ const donateSchema = {
   1 amount (pencil-case pile) → 2 who's donating → 3 contact → 4 how to pay
   (card via Yoco first; SnapScan and bank transfer with a reference) → thank you.
   Everything is one page; steps are history entries (src/scripts/donate/flow.js).
-  [TO WRITE: …] marks copy Sam or Anne still has to write. Don't ship those to main.
 -->
 <div
   class="dn"
@@ -80,7 +79,7 @@ const donateSchema = {
     </div>
     <div class="dn-amtscr">
       <div class="dn-left">
-        <h1 class="dn-sr" id="dn-h-amount" tabindex="-1"><span class="dn-tbw">[TO WRITE: step 1 heading for screen readers, the question this screen asks]</span></h1>
+        <h1 class="dn-sr" id="dn-h-amount" tabindex="-1">How much would you like to donate?</h1>
         <div class="dn-readout">
           <div class="dn-ro-l"><span class="dn-count" data-count>5</span><span class="dn-unit" data-label>pencil cases</span></div>
           <div class="dn-ro-r"><span class="dn-cost" data-amt>R750</span><span class="dn-equips" data-equips>equips 5 children</span></div>
@@ -88,7 +87,7 @@ const donateSchema = {
         <div class="dn-stage" id="dn-stage"><span class="dn-stage__note">R150 per pencil case</span></div>
       </div>
       <div class="dn-right">
-        <p class="dn-dq" aria-hidden="true"><span class="dn-tbw">[TO WRITE: desktop-only line asking the step 1 question, 40 characters max]</span></p>
+        <p class="dn-dq" aria-hidden="true">How much would you like to donate?</p>
         <div class="dn-ctl">
           <button class="dn-pm" id="dn-dec" type="button" aria-label="one fewer pencil case">&minus;</button>
           <input class="dn-rng" id="dn-range" type="range" min="1" max="50" step="1" value="5" aria-label="number of pencil cases" aria-valuetext="5 pencil cases, R750" />
@@ -150,7 +149,7 @@ const donateSchema = {
         <!-- 3 · CONTACT (the reference is made when this is submitted) -->
         <section class="dn-scr" data-scr="contact" aria-labelledby="dn-h-contact">
           <form class="dn-q" id="dn-form-contact" novalidate>
-            <h1 id="dn-h-contact" tabindex="-1"><span class="dn-tbw">[TO WRITE: contact question, one line, 22 characters max]</span></h1>
+            <h1 id="dn-h-contact" tabindex="-1">How can we reach you?</h1>
             <div class="dn-field">
               <div class="dn-fhead">
                 <label for="dn-contact"><span id="dn-kind-label">email</span> <em>(optional)</em></label>
@@ -218,7 +217,7 @@ const donateSchema = {
               <span class="dn-ref__l" data-ref-only>your reference</span>
               <span class="dn-ref__v" data-ref data-ref-only id="dn-ref-snap"></span>
               <button class="dn-copy" type="button" data-ref-only data-copy-ref data-copy-label="reference" data-copy-target="dn-ref-snap" aria-label="copy your reference">copy</button>
-              <p data-ref-only><span class="dn-tbw">[TO WRITE: if the app asks for a reference or note, use this one]</span></p>
+              <p data-ref-only>If SnapScan asks for a reference, use this one.</p>
               <span class="dn-ref__l" data-noref-only>reference</span>
               <p class="dn-ref__fallback" data-noref-only>{bank.reference}</p>
             </div>
@@ -253,7 +252,7 @@ const donateSchema = {
               <span class="dn-ref__l" data-ref-only>use this reference</span>
               <span class="dn-ref__v" data-ref data-ref-only id="dn-ref-eft"></span>
               <button class="dn-copy" type="button" data-ref-only data-copy-ref data-copy-label="reference" data-copy-target="dn-ref-eft" aria-label="copy your reference">copy</button>
-              <p data-ref-only><span class="dn-tbw">[TO WRITE: put this in the reference field so we can match your payment]</span></p>
+              <p data-ref-only>Put this in the reference field so we can match your payment.</p>
               <span class="dn-ref__l" data-noref-only>reference</span>
               <p class="dn-ref__fallback" data-noref-only>{bank.reference}</p>
             </div>
@@ -299,7 +298,7 @@ const donateSchema = {
   <!-- ============ THANKS (after "I've paid": claims nothing arrived) ============ -->
   <section class="dn-scr dn-thanks" data-scr="thanks" aria-labelledby="dn-h-thanks">
     <p class="dn-eb">thank you</p>
-    <h1 id="dn-h-thanks" tabindex="-1"><span class="dn-tbw">[TO WRITE: warm thanks that doesn't claim we've received the money]</span></h1>
+    <h1 id="dn-h-thanks" tabindex="-1">Thank you for donating.</h1>
     <p class="dn-mute" data-ref-only>Your reference was <b data-ref></b>.</p>
     <a class="dn-tlink" href={routes.impact}>see where they go &rarr;</a>
   </section>
