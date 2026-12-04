@@ -3,7 +3,8 @@
 # This file has no pages_build_output_dir on purpose. A Wrangler file that
 # includes that key becomes the source of truth for the Pages project and
 # would replace the dashboard settings that already hold YOCO_SECRET_KEY.
-# Keep those secrets in the Cloudflare Pages dashboard.
+# Keep those secrets in the Cloudflare Pages dashboard, including
+# TURNSTILE_SECRET_KEY and RESEND_API_KEY (contact form delivery).
 #
 # Database greendegree already exists and migration 0001 is applied.
 # Bind it in the Pages dashboard (Production and Preview) with the variable name DB.
