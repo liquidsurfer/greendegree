@@ -51,7 +51,7 @@ greendegree/
 │   │   ├── yoco-webhook.js    # Signed Yoco webhook; authoritative payment outcome
 │   │   ├── donor.js           # Optional donor name and contact for an attempt
 │   │   ├── device.js          # Coarse device note for an attempt
-│   │   └── contact.js         # Contact form: spam checks, Turnstile, then delivery
+│   │   └── contact.js         # Contact form: spam checks, Turnstile, then Resend
 │   └── admin/payments/        # Admin page, CSV export, recheck (behind Cloudflare Access)
 ├── lib/                       # Shared server code (Yoco, ledger, admin, contact, retention)
 ├── migrations/                # D1 SQL for payment_attempts, 0001–0005
@@ -107,7 +107,7 @@ Set in Cloudflare Pages → greendegree → Settings → Variables and Secrets, 
 | `PAYMENTS_TENANT_ID` | Optional tenant id on ledger rows (default `greendegree`) | [payments](docs/payments.md#setup) |
 | `PUBLIC_TURNSTILE_SITE_KEY` | Turnstile site key, read at build time | [contact form](docs/contact-form.md#turnstile-setup-one-time) |
 | `TURNSTILE_SECRET_KEY` | Turnstile secret key | [contact form](docs/contact-form.md#turnstile-setup-one-time) |
-| `FORMSUBMIT_TARGET` | Optional FormSubmit alias for contact delivery | [contact form](docs/contact-form.md#formsubmit-being-replaced) |
+| `RESEND_API_KEY` | Resend sending key for contact-form email (type Secret) | [contact form](docs/contact-form.md#resend-setup) |
 | `ACCESS_TEAM_DOMAIN` | Cloudflare Access team name for `/admin/payments` | [admin](docs/admin.md#access-setup) |
 | `ACCESS_AUD` | Access application audience tag for `/admin/payments` | [admin](docs/admin.md#access-setup) |
 | `ADMIN_EMAIL_DOMAIN` | Email domain allowed into `/admin/payments` (default `greendegree.org`) | [admin](docs/admin.md#access-setup) |
@@ -120,7 +120,7 @@ Binding: D1 database `greendegree` as `DB` (Settings → Functions → D1 databa
 
 - [docs/payments.md](docs/payments.md): donations, the `payment_attempts` ledger, migrations, donor details and retention, Yoco webhook, expiry
 - [docs/admin.md](docs/admin.md): `/admin/payments`, Cloudflare Access, donate-button health, recheck with Yoco, copy for Yoco
-- [docs/contact-form.md](docs/contact-form.md): contact form spam protection, Turnstile, FormSubmit (being replaced)
+- [docs/contact-form.md](docs/contact-form.md): contact form spam protection, Turnstile, Resend delivery, failure logs
 - [docs/yoco-behaviour.md](docs/yoco-behaviour.md): what the Yoco Checkout API docs say, which the ledger depends on
 
 ---

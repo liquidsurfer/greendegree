@@ -51,8 +51,8 @@ import { DONOR_RETENTION_YEARS } from '../../lib/donor-retention.js';
         <section class="legal-section">
           <h2>Who can see it</h2>
           <p>Donation records are kept in a private database on Cloudflare, which also hosts this website. Only authorised Green Degree admins can see them, and only after signing in. There is no public way in.</p>
-          <p>Contact form messages are delivered to <a href={CONTACT_MAILTO}>{CONTACT_TO}</a> via <a href="https://formsubmit.co" target="_blank" rel="noopener">formsubmit.co</a>, a third-party form delivery service. They arrive in our inbox and that's where they live.</p>
-          <p>We don't sell or rent your details. The optional name and contact details you leave on the donate page are not sent to Yoco. Yoco takes your card details directly from you, on its own payment page. Otherwise we only pass your details to the services listed below, which help us run the site: Cloudflare (hosting and our database) and formsubmit.co (contact form messages).</p>
+          <p>Contact form messages are emailed to <a href={CONTACT_MAILTO}>{CONTACT_TO}</a> through <a href="https://resend.com" target="_blank" rel="noopener">Resend</a>, an email delivery service. Resend delivers your message to us and keeps its own delivery records (see its privacy policy). We don't keep messages in our own database. They arrive in our inbox and that's where they live.</p>
+          <p>We don't sell or rent your details. The optional name and contact details you leave on the donate page are not sent to Yoco. Yoco takes your card details directly from you, on its own payment page. Otherwise we only pass your details to the services listed below, which help us run the site: Cloudflare (hosting and our database) and Resend (contact form messages).</p>
         </section>
 
         <section class="legal-section">
@@ -69,7 +69,7 @@ import { DONOR_RETENTION_YEARS } from '../../lib/donor-retention.js';
           <ul>
             <li><strong>Yoco</strong> processes donation payments. See <a href="https://www.yoco.com/za/legal/privacy-policy/" target="_blank" rel="noopener">Yoco's privacy policy</a>.</li>
             <li><strong>Cloudflare</strong> hosts this website and the database that holds donation records. Its Turnstile check also makes sure the person sending the contact form is not an automated spam bot, using technical details from your browser. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare's privacy policy</a>.</li>
-            <li><strong>formsubmit.co</strong> routes contact form messages to our email. See their <a href="https://formsubmit.co/privacy.pdf" target="_blank" rel="noopener">privacy policy</a>.</li>
+            <li><strong>Resend</strong> delivers contact form messages to our email. See <a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener">Resend's privacy policy</a>.</li>
           </ul>
           <p>We don't use Google Analytics, Facebook Pixel, or any other tracking or advertising services.</p>
         </section>
