@@ -771,6 +771,150 @@ describe('donate page', () => {
     assert.equal(page.redirectedTo, 'https://c.yoco.com/checkout/ch_abc');
   });
 
+  it('saves the count before leaving for Yoco', async () => {
+    const page = loadDonateScript();
+    page.click('dn-inc');
+    page.click('dn-cta');
+    page.click('dn-skip');
+    await page.settle();
+    assert.equal(page.storage.gd_count, '6');
+    assert.equal(page.redirectedTo, 'https://c.yoco.com/checkout/ch_abc');
+  });
+
+  it('wheel and arrow keys belong to the page, not the count', () => {
+    const page = loadDonateScript();
+    page.fire(page.document, 'keydown', { key: 'ArrowUp' });
+    page.fire(page.document, 'wheel', { deltaY: 400 });
+    assert.equal(String(page.el('dn-count').textContent), '5');
+    assert.equal(page.listenerCount(page.document, 'wheel'), 0);
+  });
+
+  it('a −/+ click moves one step (mousedown does not double it)', () => {
+    const page = loadDonateScript();
+    page.fire(page.el('dn-inc'), 'mousedown');
+    page.fire(page.el('dn-inc'), 'mouseup');
+    page.click('dn-inc');
+    assert.equal(String(page.el('dn-count').textContent), '6');
+  });
+
+  it('?failed=true: inline failure with the declined message, amount restored, focus on the note', () => {
+    const page = loadDonateScript({ search: '?failed=true', storage: { gd_count: '12' } });
+    assert.ok(page.el('dn-stage').classes.has('is-failed'));
+    assert.match(page.el('dn-fail-sub').textContent, /^Nothing was taken from your account/);
+    assert.equal(String(page.el('dn-count').textContent), '12');
+    assert.equal(page.el('dn-cta-amount').textContent, 'R1 800');
+    assert.equal(page.focused, 'dn-fail-title');
+    assert.equal(page.storage.gd_count, undefined, 'saved count is cleared once read');
+    page.click('dn-fail-retry');
+    assert.ok(!page.el('dn-stage').classes.has('is-failed'));
+    assert.equal(page.focused, 'dn-cta');
+  });
+
+  it('a 503 from /api/charge shows the card-unavailable message inline', async () => {
+    const page = loadDonateScript({ chargeStatus: 503 });
+    page.click('dn-cta');
+    page.click('dn-skip');
+    await page.settle();
+    assert.ok(page.el('dn-stage').classes.has('is-failed'));
+    assert.match(page.el('dn-fail-sub').textContent, /^Card payments aren’t available right now/);
+    assert.equal(page.el('dn-cta').disabled, false);
+  });
+
+  it('?donated=true: thanks with the restored count and hides other ways to donate', () => {
+    const one = loadDonateScript({ search: '?donated=true', storage: { gd_count: '1' } });
+    assert.equal(one.el('dn-success-sub').textContent, 'Your 1 pencil case is on its way.');
+    assert.equal(one.el('give-other').hidden, true);
+    assert.ok(one.el('dn-stage').classes.has('is-done'));
+
+    const many = loadDonateScript({ search: '?donated=true', storage: { gd_count: '7' } });
+    assert.equal(many.el('dn-success-sub').textContent, 'Your 7 pencil cases are on their way.');
+
+    const lost = loadDonateScript({ search: '?donated=true' });
+    assert.equal(lost.el('dn-success-sub').textContent, 'Your donation is on its way.');
+  });
+
+  it('?cancelled=true restores the amount without the failure state', () => {
+    const page = loadDonateScript({ search: '?cancelled=true', storage: { gd_count: '20' } });
+    assert.equal(String(page.el('dn-count').textContent), '20');
+    assert.ok(!page.el('dn-stage').classes.has('is-failed'));
+    assert.equal(page.focused, '', 'focus is not moved');
+  });
+
+  it('a stale saved count is ignored on a plain visit', () => {
+    const page = loadDonateScript({ storage: { gd_count: '30' } });
+    assert.equal(String(page.el('dn-count').textContent), '5');
+    assert.equal(page.storage.gd_count, undefined);
+  });
+
+  describe('Back-arrow loop (Yoco sits behind the return page)', () => {
+    const YOCO_BEHIND = { canGoBack: false, canGoForward: false };
+    const returnUrl = (flag) => `?${flag}=true&attempt=${ATTEMPT}`;
+    const confirms = (page) => page.fetches.filter((call) => call.url === '/api/confirm');
+    const went = (page) => page.history.filter(([kind]) => kind === 'go');
+
+    for (const [flag, signal] of [['cancelled', 'cancel'], ['failed', 'failure'], ['donated', 'success']]) {
+      it(`?${flag}: first return confirms once, cleans the URL and stays put`, () => {
+        const page = loadDonateScript({ search: returnUrl(flag), navigation: YOCO_BEHIND });
+        assert.equal(confirms(page).length, 1);
+        assert.deepEqual(JSON.parse(confirms(page)[0].init.body), { attemptId: ATTEMPT, signal });
+        assert.deepEqual(page.history.filter(([kind]) => kind === 'replaceState').length, 1);
+        assert.deepEqual(went(page), [], 'a fresh return never navigates');
+        assert.deepEqual(JSON.parse(page.storage.gd_returns), [`${ATTEMPT}:${signal}`]);
+      });
+
+      it(`?${flag}: Yoco bouncing Back to the same return steps over Yoco, no second confirm, no charge`, () => {
+        const first = loadDonateScript({ search: returnUrl(flag), navigation: YOCO_BEHIND });
+        const again = loadDonateScript({ search: returnUrl(flag), storage: first.storage, navigation: YOCO_BEHIND });
+        assert.equal(confirms(again).length, 0);
+        assert.ok(!again.fetches.some((call) => call.url === '/api/charge'), 'never starts a payment');
+        assert.deepEqual(went(again), [['go', -2]]);
+        assert.equal(again.redirectedTo, '');
+      });
+    }
+
+    it('cancel then a real payment on the same checkout: both outcomes are recorded, no skip', () => {
+      const cancelled = loadDonateScript({ search: returnUrl('cancelled'), navigation: YOCO_BEHIND });
+      const paid = loadDonateScript({ search: returnUrl('donated'), storage: cancelled.storage, navigation: YOCO_BEHIND });
+      assert.equal(confirms(paid).length, 1);
+      assert.equal(JSON.parse(confirms(paid)[0].init.body).signal, 'success');
+      assert.deepEqual(went(paid), []);
+      assert.ok(paid.el('dn-success').classes.has('is-shown'));
+    });
+
+    it('a repeat return stays put when the history shape is not certain', () => {
+      const first = loadDonateScript({ search: returnUrl('cancelled') });
+      for (const navigation of [undefined, { canGoBack: false, canGoForward: true }, { canGoBack: true, canGoForward: false }]) {
+        const again = loadDonateScript({ search: returnUrl('cancelled'), storage: first.storage, navigation });
+        assert.deepEqual(went(again), [], JSON.stringify(navigation));
+        assert.equal(confirms(again).length, 0);
+      }
+    });
+
+    it('a bounce still shows the outcome and restores the amount, in case the skip is a no-op', () => {
+      const first = loadDonateScript({ search: returnUrl('failed'), storage: { gd_count: '9' }, navigation: YOCO_BEHIND });
+      const again = loadDonateScript({ search: returnUrl('failed'), storage: { ...first.storage, gd_count: '9' }, navigation: YOCO_BEHIND });
+      assert.ok(again.el('dn-stage').classes.has('is-failed'));
+      assert.equal(String(again.el('dn-count').textContent), '9');
+    });
+
+    it('a plain visit or a bfcache restore never navigates or charges', () => {
+      const page = loadDonateScript({ storage: { gd_returns: JSON.stringify([`${ATTEMPT}:cancel`]) }, navigation: YOCO_BEHIND });
+      page.fire(page.window, 'pageshow', { persisted: true });
+      assert.deepEqual(page.history, []);
+      assert.deepEqual(page.fetches, []);
+    });
+
+    it('keeps only the last 10 handled returns and survives junk in storage', () => {
+      const junk = loadDonateScript({ search: returnUrl('cancelled'), storage: { gd_returns: '{oops' } });
+      assert.deepEqual(JSON.parse(junk.storage.gd_returns), [`${ATTEMPT}:cancel`]);
+      const full = Array.from({ length: 10 }, (_, i) => `old-${i}:cancel`);
+      const page = loadDonateScript({ search: returnUrl('cancelled'), storage: { gd_returns: JSON.stringify(full) } });
+      const kept = JSON.parse(page.storage.gd_returns);
+      assert.equal(kept.length, 10);
+      assert.equal(kept.at(-1), `${ATTEMPT}:cancel`);
+    });
+  });
+
   it('a failing /api/donor still goes to Yoco', async () => {
     const page = loadDonateScript({ donorFails: true });
     page.click('dn-cta');
@@ -785,7 +929,7 @@ describe('donate page', () => {
  * Runs the real inline script from donate.astro in a VM with a minimal DOM:
  * just what the script touches, recording listeners so tests can fire them.
  */
-function loadDonateScript({ donorFails = false } = {}) {
+function loadDonateScript({ donorFails = false, search = '', storage = {}, chargeStatus = 200, navigation } = {}) {
   const source = readFileSync(new URL('../src/pages/donate.astro', import.meta.url), 'utf8');
   const script = /<script is:inline>([\s\S]*?)<\/script>/.exec(source)[1];
   const listeners = new Map();
@@ -802,11 +946,17 @@ function loadDonateScript({ donorFails = false } = {}) {
         value: '',
         textContent: '',
         style: {},
-        classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+        classes: new Set(),
+        classList: {
+          add: (c) => node.classes.add(c),
+          remove: (c) => node.classes.delete(c),
+          contains: (c) => node.classes.has(c),
+          toggle: (c, on) => (on ?? !node.classes.has(c)) ? node.classes.add(c) : node.classes.delete(c),
+        },
         setAttribute() {},
         getAttribute: () => null,
         scrollIntoView() {},
-        focus() {},
+        focus() { page.focused = id; },
         querySelector: () => el(`${id}-child`),
         querySelectorAll: () => [],
       };
@@ -816,10 +966,11 @@ function loadDonateScript({ donorFails = false } = {}) {
     return elements[id];
   };
   const pending = [];
-  const page = { redirectedTo: '', fetches: [] };
+  const page = { redirectedTo: '', fetches: [], focused: '', storage: { ...storage }, history: [] };
   const window = {
-    location: { search: '', pathname: '/donate', replace: (url) => { page.redirectedTo = url; } },
+    location: { search, pathname: '/donate', replace: (url) => { page.redirectedTo = url; } },
     matchMedia: () => ({ matches: true, addEventListener() {} }),
+    navigation,
   };
   window.addEventListener = on(window);
   const document = { getElementById: el, querySelector: (sel) => el(sel), querySelectorAll: () => [] };
@@ -827,8 +978,15 @@ function loadDonateScript({ donorFails = false } = {}) {
   const context = {
     window,
     document,
-    history: { replaceState() {} },
-    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    history: {
+      replaceState: (state, title, url) => { page.history.push(['replaceState', url]); },
+      go: (delta) => { page.history.push(['go', delta]); },
+    },
+    sessionStorage: {
+      getItem: (key) => (key in page.storage ? page.storage[key] : null),
+      setItem: (key, value) => { page.storage[key] = String(value); },
+      removeItem: (key) => { delete page.storage[key]; },
+    },
     URLSearchParams,
     Promise,
     setTimeout: () => 0,
@@ -844,6 +1002,11 @@ function loadDonateScript({ donorFails = false } = {}) {
         pending.push(failed.catch(() => {}));
         return failed;
       }
+      if (url === '/api/charge' && chargeStatus !== 200) {
+        const p = Promise.resolve({ ok: false, status: chargeStatus, json: async () => ({ error: 'unavailable' }) });
+        pending.push(p);
+        return p;
+      }
       const p = Promise.resolve({
         ok: true,
         status: 200,
@@ -856,7 +1019,9 @@ function loadDonateScript({ donorFails = false } = {}) {
   vm.runInNewContext(script, context);
   return Object.assign(page, {
     window,
+    document,
     el,
+    listenerCount: (target, type) => (listeners.get(target)?.[type] || []).length,
     fire(target, type, event = {}) {
       for (const fn of listeners.get(target)?.[type] || []) fn({ preventDefault() {}, ...event });
     },
