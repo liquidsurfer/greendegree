@@ -12,6 +12,9 @@ import { recordCheckout } from '../../lib/payment-ledger.js';
 
 const MIN_CENTS = 15_000;
 const MAX_CENTS = 750_000;
+// Yoco accepts 30 minutes to 70 days after it receives the request. 60 minutes
+// leaves 30 minutes of margin for clock skew and latency (docs/yoco-behaviour.md, Expiry).
+export const CHECKOUT_EXPIRY_MS = 60 * 60 * 1000;
 
 export async function onRequestPost(context) {
   let body;
@@ -75,6 +78,8 @@ export async function onRequestPost(context) {
     cancelUrl: `${origin}/donate?cancelled=true&attempt=${attemptId}`,
     failureUrl: `${origin}/donate?failed=true&attempt=${attemptId}`,
     externalId: attemptId,
+    // Whole-second UTC, the format of Yoco's own example (2026-11-13T10:00:00Z).
+    expiresAt: new Date(Date.now() + CHECKOUT_EXPIRY_MS).toISOString().replace(/\.\d{3}Z$/, 'Z'),
     metadata: {
       attemptId,
       source: 'greendegree.org',
