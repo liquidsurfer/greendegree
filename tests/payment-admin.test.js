@@ -12,6 +12,7 @@ import {
   formatDateTime,
   formatMonth,
   formatRand,
+  PACK_SCRIPT,
   toCsv,
 } from '../lib/payment-admin.js';
 
@@ -297,7 +298,9 @@ describe('admin page', () => {
     assert.match(html, /&lt;i&gt;/);
     assert.match(html, /Showing the latest 2 of 250 attempts/);
     assert.match(html, /1 test payment ignored/);
-    assert.doesNotMatch(html, /<script>/);
+    // The only script is the copy-for-Yoco one; donor and Yoco text stays escaped.
+    assert.equal(html.match(/<script/g).length, 1);
+    assert.ok(html.includes(`<script>${PACK_SCRIPT}</script>`));
     assert.match(html, /name="robots" content="noindex/);
     for (const call of db.calls) assert.equal(call.binds[0], 'greendegree');
     assert.ok(db.calls.some((call) => /processing_mode != 'test'/.test(call.sql)));

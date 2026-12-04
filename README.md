@@ -152,7 +152,7 @@ WHERE tenant_id = 'greendegree' AND (donor_contact = 'their@email.com' OR donor_
 
 Matching is exact (case and spaces count), so run the SELECT first and adjust until it shows only their rows.
 
-Migrations run in order: `0001`, then `0002` (refunds), then `0003` (donor details), then `0004` (Yoco recheck). Apply them to the live database **before** deploying code that needs them: `/admin/payments` reads the first three, and its Yoco recheck stays off (the page says so) until `0004` runs. `/donate` keeps taking payments without them.
+Migrations run in order: `0001`, then `0002` (refunds), then `0003` (donor details), then `0004` (Yoco recheck), then `0005` (donor device note). Apply them to the live database **before** deploying code that needs them: `/admin/payments` reads the first three, its Yoco recheck stays off (the page says so) until `0004` runs, and the "copy for Yoco" text says "Donor device: not recorded" until `0005` runs. `/donate` keeps taking payments without them.
 
 In the Yoco app, confirm `greendegree.org` is listed under Checkout → Verified Domains. Live keys stay locked until a domain is verified, and a live checkout has to be referred from that domain.
 
@@ -256,6 +256,10 @@ A donor who closes the tab sends nothing, and a missed webhook leaves the row on
 It never touches a row that has succeeded, never touches test rows, and only writes if the row hasn't changed since it was read, so a donor's return or a webhook arriving at the same moment always wins. Each change adds a history line such as `recheck created started`. "via" (`last_source`) is left as it was.
 
 It runs two ways: the **recheck with yoco** button on the page, and automatically in the background when the page loads, at most once every 5 minutes. Each run asks about at most 20 rows (the ones never asked first), waits at most 5 seconds per answer, and stops early if Yoco stops answering. The page never waits for it and still loads if Yoco is down; the line under "ledger" says when it last ran and what it found. Needs migration `0004`. Code: `lib/payment-recheck.js`.
+
+#### Copy for Yoco
+
+Each ledger row has a **copy** button (the "for yoco" column). It copies plain text to paste to Yoco support: our attempt id, Yoco checkout and payment ids, amount, both statuses, times (SAST and UTC), errors, when it was last rechecked, the donor's device (e.g. "iPhone, iOS 18, Safari", from migration `0005`) and the newest history lines. The donor's name and contact are left out unless "include donor details" above the ledger is ticked. It is the page's only script, allowed by its sha256 in the page's CSP (`PACK_SCRIPT` in `lib/payment-admin.js`); the tests fail and print the new hash if it changes.
 
 Every request must carry a Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`). The function checks its RS256 signature against `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, plus `iss`, `aud` (= `ACCESS_AUD`), `exp` and `nbf`, then requires the token's email to be at `ADMIN_EMAIL_DOMAIN`. If `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is missing, everyone gets a 403.
 

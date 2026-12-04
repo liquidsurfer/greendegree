@@ -1122,6 +1122,20 @@ const donateSchema = {
     return Promise.race([sent, timeout]);
   }
 
+  /* Coarse device note for fixing payment problems ("iPhone, iOS 18, Safari";
+     the server reads it from the user agent, see lib/client-device.js).
+     Fire and forget: keepalive, never waited on, never holds up payment. */
+  function saveDevice(attemptId) {
+    var applePay = null;
+    try { applePay = window.ApplePaySession ? !!window.ApplePaySession.canMakePayments() : false; } catch (e) {}
+    fetch('/api/device', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ attemptId: attemptId, applePay: applePay, touch: navigator.maxTouchPoints > 1 }),
+    }).catch(function () {});
+  }
+
   ctaBtn.addEventListener('click', openDetails);
 
   detailsEl.addEventListener('submit', function (e) {
@@ -1175,6 +1189,7 @@ const donateSchema = {
           try { sessionStorage.setItem('gd_count', String(count)); } catch (e) {}
           if (cleanAttempt(data.attemptId)) {
             try { sessionStorage.setItem('gd_attempt', data.attemptId); } catch (e) {}
+            try { saveDevice(data.attemptId); } catch (e) {}
             if (details) {
               saveDetails(data.attemptId, details).then(go, go);
               return;

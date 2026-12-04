@@ -38,6 +38,7 @@ import { DONOR_RETENTION_YEARS } from '../../lib/donor-retention.js';
             <li>Send you a receipt or confirm that your donation arrived</li>
             <li>Understand whether donations are working, so we can fix anything that gets in the way</li>
           </ul>
+          <p><strong>Your device:</strong> When you start a card payment, we also note the kind of device, its operating system version and the browser you're using, like "iPhone, iOS 18, Safari", and whether Apple Pay is available on it. We use this only to find and fix payment problems, for example when telling Yoco which phones a payment is failing on. We don't keep your IP address or anything else that could pick out your device.</p>
           <p><strong>Card details:</strong> Payments are processed by <a href="https://www.yoco.com" target="_blank" rel="noopener">Yoco</a>. green° never receives or stores your card number, CVV, or any payment credentials. That all stays with Yoco.</p>
         </section>
 
@@ -57,6 +58,7 @@ import { DONOR_RETENTION_YEARS } from '../../lib/donor-retention.js';
         <section class="legal-section">
           <h2>How long we keep it</h2>
           <p>If you gave us your name and contact details, we keep them for {DONOR_RETENTION_YEARS} years. After that they are deleted automatically. We keep the rest of the donation record (the amount, the date and whether it went through), but nothing that identifies you.</p>
+          <p>The note of your device type (like "iPhone, iOS 18, Safari") stays with the donation record for as long as we keep it. On its own it doesn't identify you.</p>
           <p>If you'd like your name and contact details removed sooner, just ask at <a href={brand.email.supportHref}>{brand.email.support}</a>. We'll delete them and keep only the amount and date.</p>
           <p>We keep enquiry emails only as long as we need to answer your message.</p>
         </section>
