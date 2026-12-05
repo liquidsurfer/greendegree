@@ -144,6 +144,6 @@ After `/api/charge`, the page calls `/api/device` with the `attemptId`. It store
 
 ## Expiry
 
-We don't set `expiresAt` on checkouts yet. Yoco says that from 21 January 2027 a checkout created without one expires 24 hours after it's created; before that, our checkouts may stay payable with no end. A payment already in progress at expiry can still finish up to 30 minutes later, so `payment.succeeded` can arrive after `checkout.expired`; the ledger lets `succeeded` replace any other status, and nothing replaces `succeeded`. Full detail in [yoco-behaviour.md](yoco-behaviour.md#expiry).
+Checkouts are created with `expiresAt` one hour ahead (`CHECKOUT_EXPIRY_MS` in `functions/api/charge.js`), so an abandoned checkout stops being payable and Yoco sends `checkout.expired`. A payment already in progress at expiry can still finish up to 30 minutes later, so `payment.succeeded` can arrive after `checkout.expired`; the ledger lets `succeeded` replace any other status, and nothing replaces `succeeded`. Full detail in [yoco-behaviour.md](yoco-behaviour.md#expiry).
 
 Until a checkout expires, a donor who closes the tab or goes back leaves the row on `created`. "Recheck with Yoco" ([admin.md](admin.md#recheck-with-yoco)) asks Yoco about those rows.
