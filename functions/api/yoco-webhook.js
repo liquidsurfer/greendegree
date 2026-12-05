@@ -1,5 +1,6 @@
 import { MAX_WEBHOOK_BYTES, readWebhookSecret, verifyYocoWebhook } from '../../lib/yoco.js';
 import { applyWebhook } from '../../lib/payment-ledger.js';
+import { notifyDonation } from '../../lib/donation-notify.js';
 
 /** Authoritative Yoco events. Register this URL in the Yoco app and set YOCO_WEBHOOK_SECRET. */
 export async function onRequestPost(context) {
@@ -27,5 +28,18 @@ export async function onRequestPost(context) {
 
   const result = await applyWebhook(context.env, event);
   if (result.retry) return new Response(null, { status: 503 });
+  if (event?.type === 'payment.succeeded' && result.status === 'succeeded') notifyInBackground(context, event);
   return new Response(null, { status: 200 });
+}
+
+/**
+ * Email donations@ (lib/donation-notify.js) after the ledger write. Runs in
+ * waitUntil so Yoco gets its 200 straight away; a failure is logged there
+ * and can never turn this webhook into an error.
+ */
+function notifyInBackground(context, event) {
+  const job = notifyDonation(context.env, event).catch((err) => {
+    console.error('donation_notify_failed', { cause: 'exception', error: String(err?.name || 'Error') });
+  });
+  if (typeof context.waitUntil === 'function') context.waitUntil(job);
 }

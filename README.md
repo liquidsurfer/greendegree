@@ -55,7 +55,7 @@ greendegree/
 │   │   └── contact.js         # Contact form: spam checks, Turnstile, then Resend
 │   └── admin/payments/        # Admin page, CSV export, recheck (behind Cloudflare Access)
 ├── lib/                       # Shared server code (Yoco, ledger, references, admin, contact, retention)
-├── migrations/                # D1 SQL (payment_attempts, donation_references), 0001–0006
+├── migrations/                # D1 SQL (payment_attempts, donation_references), 0001–0007
 ├── tests/                     # node --test suites (no network calls)
 ├── docs/                      # Operations docs (see Docs below)
 ├── public/                    # Static assets (fonts, favicon, OG image, robots.txt)
