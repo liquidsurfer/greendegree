@@ -60,6 +60,8 @@ Each row in `payment_attempts` has:
 - `refunded_cents` (migration `0002`); net received = `amount_cents - refunded_cents`. Status stays `succeeded` after a refund.
 - `donor_name`, `donor_contact` (migration `0003`), usually NULL.
 - `rechecked_at` (migration `0004`), `client_device`, `client_apple_pay` (migration `0005`).
+- `donation_reference` (migration `0006`): the GD-XXXX reference a card attempt was made under.
+- `notified_at` (migration `0007`): when the new-donation email went out. See [Donation email](#donation-email).
 
 ### Statuses
 
@@ -102,14 +104,16 @@ npx wrangler d1 execute greendegree --remote --command "SELECT status, count(*) 
 | `0003_add_donor_details.sql` | `donor_name`, `donor_contact` | Donor details, `/admin/payments` |
 | `0004_add_payment_rechecks.sql` | `rechecked_at` column, `payment_recheck_runs` table | "Recheck with Yoco" |
 | `0005_add_client_device.sql` | `client_device`, `client_apple_pay` | Device note in "copy for Yoco" |
+| `0006_add_donation_references.sql` | `donation_references` table, `donation_reference` column | Donation references (GD-XXXX) on `/donate` |
+| `0007_add_notified_at.sql` | `notified_at` (and marks donations already paid as notified) | New-donation email |
 
-They run in order, `0001` to `0005`. Apply pending ones with:
+They run in order, `0001` to `0007`. Apply pending ones with:
 
 ```bash
 npx wrangler d1 migrations apply greendegree --remote
 ```
 
-Apply them to the live database **before** deploying code that needs them: `/admin/payments` reads the first three, its Yoco recheck stays off (the page says so) until `0004` runs, and the "copy for Yoco" text says "Donor device: not recorded" until `0005` runs. `/donate` keeps taking payments without them. `0002` to `0005` are additive only, so they are safe on a live table that already has rows.
+Apply them to the live database **before** deploying code that needs them: `/admin/payments` reads the first three, its Yoco recheck stays off (the page says so) until `0004` runs, and the "copy for Yoco" text says "Donor device: not recorded" until `0005` runs, and no new-donation emails go out until `0007` runs. `/donate` keeps taking payments without them. `0002` to `0007` are additive only, so they are safe on a live table that already has rows.
 
 ## Donor details
 
@@ -141,6 +145,12 @@ Matching is exact (case and spaces count), so run the SELECT first and adjust un
 ## Device note
 
 After `/api/charge`, the page calls `/api/device` with the `attemptId`. It stores a coarse summary from a fixed vocabulary, such as "iPhone, iOS 18, Safari" or "Android phone, Instagram in-app browser", plus whether Apple Pay was available. Never the raw user agent, never an IP address. It is written once, within 15 minutes of the attempt, and can never block or change a payment. It is used in the "copy for Yoco" text on `/admin/payments`. Code: `lib/client-device.js`. Needs migration `0005`.
+
+## Donation email
+
+When Yoco's `payment.succeeded` webhook marks a row paid, one plain-text email goes to `donations@greendegree.org` (a Google Group that accepts outside posts) from `donations@mail.greendegree.org` through Resend. Subject like `New donation: R150, 1 pencil case`; the body has the amount, the time (Cape Town), the donor's first name or "Anonymous", and a link to `/admin/payments`. Never their contact details. Yoco test-mode payments are marked `[test]`.
+
+It is sent once per attempt: the webhook claims `notified_at` with a guarded UPDATE before sending, so redelivered events stay quiet. It runs in `waitUntil` after the ledger write, so a Resend problem never changes the webhook's answer to Yoco. If Resend still fails after one retry, that email is lost: the webhook has already answered Yoco with 200, so there is no redelivery. It is only logged as `donation_notify_failed`, and the donation still shows on `/admin/payments`. The time in the email is when the ledger recorded the payment (`updated_at`). Needs `RESEND_API_KEY` and migration `0007`; without either, payments record as normal and the log says `donation_notify_skipped`. Logs: `donation_notify_sent` / `donation_notify_failed` with the attempt id and a cause, never the name. Code: `lib/donation-notify.js`.
 
 ## Expiry
 
