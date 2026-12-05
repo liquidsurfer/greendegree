@@ -333,7 +333,11 @@ describe('recheck: throttle', () => {
 
 describe('recheck: Yoco failing never breaks anything', () => {
   it('network errors, 5xx and timeouts change no row, and the run stops after 2 in a row', async () => {
-    const rows = [attempt(), attempt(), attempt(), attempt()];
+    // Recheck goes newest first (attempted_at DESC). Fixed, distinct times keep
+    // the two failures first; Date.now() per row was flaky when the clock
+    // ticked between rows and put the completed ones ahead.
+    const base = Date.now() - 60 * MINUTE;
+    const rows = [0, 1, 2, 3].map((i) => attempt({ attempted_at: new Date(base - i * 1000).toISOString() }));
     const db = sqliteDb(rows);
     answers[rows[0].checkout_id] = () => { throw new TypeError('network down'); };
     answers[rows[1].checkout_id] = () => Response.json({ message: 'oops' }, { status: 503 });

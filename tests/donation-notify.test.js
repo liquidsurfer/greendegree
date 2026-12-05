@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { onRequestPost as webhook } from '../functions/api/yoco-webhook.js';
 import {
   ADMIN_URL,
@@ -28,7 +28,17 @@ const MIGRATIONS = [
   '0007_add_notified_at.sql',
 ];
 
+// Every clock read in this file (row times, webhook signature timestamp, the
+// ledger's updated_at, the claim) sees the same fixed instant, so no test
+// depends on when, or how fast, it runs. Only Date is faked; real timers stay.
+const NOW = '2026-12-05T12:32:00.000Z';
+
+beforeEach(() => {
+  mock.timers.enable({ apis: ['Date'], now: Date.parse(NOW) });
+});
+
 afterEach(() => {
+  mock.timers.reset();
   delete globalThis.fetch;
 });
 
@@ -106,7 +116,8 @@ describe('donation email from the webhook', () => {
     assert.equal(sent.includes('Mokoena'), false);
     assert.ok(db.row().notified_at);
     assert.equal(db.row().status, 'succeeded');
-    assert.match(call.body.text, new RegExp(`^When: ${formatWhen(new Date(db.row().updated_at))}$`, 'm'));
+    assert.equal(db.row().updated_at, NOW);
+    assert.match(call.body.text, /^When: Sat 5 Dec 2026, 14:32$/m);
 
     // Yoco redelivers the same event, then sends a second succeeded event.
     for (const id of ['evt_1', 'evt_2']) {
@@ -231,7 +242,7 @@ describe('donation email from the webhook', () => {
 });
 
 function attempt(overrides = {}) {
-  const at = new Date().toISOString();
+  const at = NOW;
   return {
     id: crypto.randomUUID(),
     tenant_id: 'greendegree',
@@ -277,7 +288,7 @@ async function deliver(db, event, extraEnv = {}) {
   const rawKey = Buffer.from('test-webhook-secret-key!!');
   const secret = `whsec_${rawKey.toString('base64')}`;
   const body = JSON.stringify(event);
-  const timestamp = Math.floor(Date.now() / 1000);
+  const timestamp = Math.floor(Date.parse(NOW) / 1000);
   const signature = createHmac('sha256', rawKey).update(`msg_x.${timestamp}.${body}`).digest('base64');
   const waits = [];
   const res = await webhook({
