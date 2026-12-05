@@ -268,7 +268,7 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '').trim(
   color: var(--color-ink);
   background: transparent;
   border: 0;
-  border-bottom: 1px solid var(--color-rule);
+  border-bottom: 1px solid var(--color-ink-faint); /* 3:1 for WCAG 1.4.11; --color-rule is decorative only */
   border-radius: 0;
   outline: none;
   padding: 12px 0;
@@ -393,7 +393,7 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '').trim(
 }
 .ct-invite__inner { max-width: 760px; margin: 0 auto; }
 .ct-invite__eyebrow {
-  color: rgba(232,225,203,0.6);
+  color: rgb(var(--color-bg-rgb) / 0.6);
   margin-bottom: 40px;
   display: inline-flex;
 }
@@ -438,11 +438,11 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '').trim(
 .ct-foot__copy {
   font-family: var(--font-ui);
   font-size: 12px;
-  color: rgba(232,225,203,0.4);
+  color: rgb(var(--color-bg-rgb) / 0.4);
   letter-spacing: 0.04em;
 }
 .ct-foot__back {
-  color: rgba(232,225,203,0.4);
+  color: rgb(var(--color-bg-rgb) / 0.4);
   text-decoration: none;
   transition: color 160ms;
 }
