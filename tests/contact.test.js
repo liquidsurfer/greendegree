@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { onRequestPost as contact } from '../functions/api/contact.js';
-import { CONTACT_CC, CONTACT_TO } from '../lib/contact-recipients.js';
+import { CONTACT_CC, CONTACT_FROM, CONTACT_TO } from '../lib/contact-recipients.js';
 import {
+  buildResendEmail,
   cleanSubject,
-  formSubmitUrl,
+  deliverViaResend,
   isTestSecret,
   looksAutomated,
   rateLimited,
@@ -13,6 +14,8 @@ import {
 } from '../lib/contact.js';
 
 const SECRET = '0x4AAAAAAATESTSECRET';
+const RESEND_KEY = 're_test_not_a_real_key';
+const ENV = { TURNSTILE_SECRET_KEY: SECRET, RESEND_API_KEY: RESEND_KEY };
 const GOOD = {
   name: 'Thandi',
   email: 'thandi@example.com',
@@ -34,19 +37,21 @@ afterEach(() => {
 });
 
 /** Route fetches by host. Each handler returns a Response or throws. */
-function mockFetch({ siteverify, formsubmit }) {
+function mockFetch({ siteverify, resend }) {
   globalThis.fetch = async (url, init) => {
     const host = new URL(url).hostname;
     calls.push({ host, url: String(url), init, body: JSON.parse(init.body) });
     if (host === 'challenges.cloudflare.com') return siteverify();
-    if (host === 'formsubmit.co') return formsubmit();
+    if (host === 'api.resend.com') return resend();
     throw new Error(`unexpected fetch ${url}`);
   };
 }
 
 const ok = (data) => new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
 const passVerify = () => ok({ success: true, action: 'contact', hostname: 'greendegree.org', 'error-codes': [] });
-const passSend = () => ok({ success: 'true', message: 'The form was submitted successfully.' });
+const passSend = () => ok({ id: '49a3999c-0ce1-4ea6-ab68-afcd6dc2e794' });
+const resendError = (status, name, message = 'nope') =>
+  new Response(JSON.stringify({ statusCode: status, name, message }), { status, headers: { 'Content-Type': 'application/json' } });
 
 function post(fields, { json = true, headers = {}, ip = '203.0.113.7' } = {}) {
   const body = new FormData();
@@ -63,7 +68,7 @@ function post(fields, { json = true, headers = {}, ip = '203.0.113.7' } = {}) {
   });
 }
 
-const run = (request, env = { TURNSTILE_SECRET_KEY: SECRET }) => contact({ request, env });
+const run = (request, env = ENV) => contact({ request, env });
 
 describe('field checks', () => {
   it('accepts a normal message and trims it', () => {
@@ -108,10 +113,20 @@ describe('field checks', () => {
     assert.equal(looksAutomated(GOOD), null);
   });
 
-  it('only sends to a plain email or alias', () => {
-    assert.equal(formSubmitUrl(undefined), `https://formsubmit.co/ajax/${CONTACT_TO}`);
-    assert.equal(formSubmitUrl(' a1b2c3d4e5 '), 'https://formsubmit.co/ajax/a1b2c3d4e5');
-    assert.equal(formSubmitUrl('../evil?x=1'), `https://formsubmit.co/ajax/${CONTACT_TO}`);
+  it('builds a header-safe, text-only email even from raw input', () => {
+    const email = buildResendEmail({
+      name: 'Eve\r\nBcc: victim@example.com',
+      email: 'eve@example.com\r\nBcc: victim@example.com',
+      subject: 'hi\r\nBcc: victim@example.com\u2028X-Evil: 1',
+      message: 'line one\nline two',
+    });
+    for (const value of [email.subject, email.reply_to]) assert.ok(!/[\r\n\u2028]/.test(value), value);
+    assert.equal(email.subject, '[greendegree.org] hi Bcc: victim@example.com X-Evil: 1');
+    assert.ok(!/\s/.test(email.reply_to));
+    assert.ok(email.text.includes('Name: Eve Bcc: victim@example.com\n'));
+    assert.equal(email.html, undefined);
+    assert.equal(email.bcc, undefined);
+    assert.deepEqual(email.to, [CONTACT_TO]);
   });
 
   it('recognises only Cloudflare dummy secrets as test secrets', () => {
@@ -130,7 +145,7 @@ describe('field checks', () => {
 
 describe('POST /api/contact', () => {
   it('verifies the token, then forwards to the configured recipients', async () => {
-    mockFetch({ siteverify: passVerify, formsubmit: passSend });
+    mockFetch({ siteverify: passVerify, resend: passSend });
     const res = await run(post(GOOD));
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), { ok: true });
@@ -144,39 +159,81 @@ describe('POST /api/contact', () => {
     const sent = calls[1];
     assert.equal(CONTACT_TO, 'hello@greendegree.org');
     assert.deepEqual(CONTACT_CC, []);
-    assert.equal(sent.url, 'https://formsubmit.co/ajax/hello@greendegree.org');
-    assert.equal(sent.body._cc, undefined);
-    assert.equal(sent.body._replyto, 'thandi@example.com');
-    assert.equal(sent.body.message, GOOD.message);
-    assert.equal(sent.body.subject, 'press');
-    assert.equal(sent.body._subject, 'green° — new message from website (press)');
-    assert.equal(sent.body.website, undefined);
-    assert.equal(sent.body['cf-turnstile-response'], undefined);
-    assert.equal(sent.init.headers.Referer, 'https://greendegree.org/contact');
+    assert.equal(CONTACT_FROM, 'greendegree website <contact@mail.greendegree.org>');
+    assert.equal(sent.url, 'https://api.resend.com/emails');
+    assert.equal(sent.init.method, 'POST');
+    assert.equal(sent.init.headers.Authorization, `Bearer ${RESEND_KEY}`);
+    assert.match(sent.init.headers['Idempotency-Key'], /^[0-9a-f-]{36}$/);
+    assert.equal(sent.body.from, CONTACT_FROM);
+    assert.deepEqual(sent.body.to, ['hello@greendegree.org']);
+    assert.equal(sent.body.cc, undefined);
+    assert.equal(sent.body.reply_to, 'thandi@example.com');
+    assert.equal(sent.body.subject, '[greendegree.org] press');
+    assert.ok(sent.body.text.includes('Name: Thandi\n'));
+    assert.ok(sent.body.text.includes('Email: thandi@example.com\n'));
+    assert.ok(sent.body.text.includes(GOOD.message));
+    assert.equal(sent.body.html, undefined);
+    assert.ok(!JSON.stringify(sent.body).includes('token-abc'), 'no Turnstile token forwarded');
   });
 
-  it('uses the FormSubmit alias when one is set', async () => {
-    mockFetch({ siteverify: passVerify, formsubmit: passSend });
-    await run(post(GOOD), { TURNSTILE_SECRET_KEY: SECRET, FORMSUBMIT_TARGET: 'abc123alias' });
-    assert.equal(calls[1].url, 'https://formsubmit.co/ajax/abc123alias');
+  it('uses a fresh Idempotency-Key for each submission', async () => {
+    mockFetch({ siteverify: passVerify, resend: passSend });
+    await run(post(GOOD));
+    await run(post(GOOD));
+    const keys = calls.filter((c) => c.host === 'api.resend.com').map((c) => c.init.headers['Idempotency-Key']);
+    assert.equal(keys.length, 2);
+    assert.notEqual(keys[0], keys[1]);
+  });
+
+  it('retries once, with the same Idempotency-Key, after a network error or 5xx', async () => {
+    let n = 0;
+    mockFetch({ siteverify: passVerify, resend: () => (n++ === 0 ? resendError(500, 'internal_server_error') : passSend()) });
+    let res = await run(post(GOOD));
+    assert.deepEqual(await res.json(), { ok: true });
+    let sends = calls.filter((c) => c.host === 'api.resend.com');
+    assert.equal(sends.length, 2);
+    assert.equal(sends[0].init.headers['Idempotency-Key'], sends[1].init.headers['Idempotency-Key']);
+
+    calls = [];
+    n = 0;
+    mockFetch({ siteverify: passVerify, resend: () => { if (n++ === 0) throw new TypeError('fetch failed'); return passSend(); } });
+    res = await run(post(GOOD));
+    assert.deepEqual(await res.json(), { ok: true });
+    assert.equal(calls.filter((c) => c.host === 'api.resend.com').length, 2);
+  });
+
+  it('does not retry a 4xx or a timeout', async () => {
+    for (const resend of [() => resendError(422, 'validation_error'), () => { throw new DOMException('t', 'TimeoutError'); }]) {
+      calls = [];
+      resetRateLimit();
+      mockFetch({ siteverify: passVerify, resend });
+      const res = await run(post(GOOD));
+      assert.equal(res.status, 503);
+      assert.equal(calls.filter((c) => c.host === 'api.resend.com').length, 1);
+    }
+  });
+
+  it('does not call Resend without an API key', async () => {
+    const r = await deliverViaResend({ apiKey: '  ', message: validateContact(GOOD).value });
+    assert.deepEqual(r, { ok: false, cause: 'resend_no_key', detail: 'RESEND_API_KEY not set' });
   });
 
   it('pretends to succeed for the honeypot and sends nothing', async () => {
-    mockFetch({ siteverify: passVerify, formsubmit: passSend });
+    mockFetch({ siteverify: passVerify, resend: passSend });
     const res = await run(post({ ...GOOD, website: 'https://seo.example' }));
     assert.deepEqual(await res.json(), { ok: true });
     assert.equal(calls.length, 0);
   });
 
   it('pretends to succeed for a form filled in under three seconds', async () => {
-    mockFetch({ siteverify: passVerify, formsubmit: passSend });
+    mockFetch({ siteverify: passVerify, resend: passSend });
     const res = await run(post({ ...GOOD, _elapsed: '1200' }));
     assert.deepEqual(await res.json(), { ok: true });
     assert.equal(calls.length, 0);
   });
 
   it('refuses a missing or failed Turnstile token and does not send', async () => {
-    mockFetch({ siteverify: () => ok({ success: false, 'error-codes': ['invalid-input-response'] }), formsubmit: passSend });
+    mockFetch({ siteverify: () => ok({ success: false, 'error-codes': ['invalid-input-response'] }), resend: passSend });
     let res = await run(post({ ...GOOD, 'cf-turnstile-response': '' }));
     assert.equal(res.status, 403);
     assert.deepEqual(await res.json(), { ok: false, error: 'verify' });
@@ -184,45 +241,55 @@ describe('POST /api/contact', () => {
 
     res = await run(post(GOOD));
     assert.equal(res.status, 403);
-    assert.equal(calls.filter((c) => c.host === 'formsubmit.co').length, 0);
+    assert.equal(calls.filter((c) => c.host === 'api.resend.com').length, 0);
   });
 
   it('rejects a token minted for another action or hostname', async () => {
-    mockFetch({ siteverify: () => ok({ success: true, action: 'login' }), formsubmit: passSend });
+    mockFetch({ siteverify: () => ok({ success: true, action: 'login' }), resend: passSend });
     let res = await run(post(GOOD));
     assert.deepEqual(await res.json(), { ok: false, error: 'verify' });
 
-    mockFetch({ siteverify: () => ok({ success: true, action: 'contact', hostname: 'evil.example' }), formsubmit: passSend });
+    mockFetch({ siteverify: () => ok({ success: true, action: 'contact', hostname: 'evil.example' }), resend: passSend });
     res = await run(post(GOOD));
     assert.deepEqual(await res.json(), { ok: false, error: 'verify' });
-    assert.equal(calls.filter((c) => c.host === 'formsubmit.co').length, 0);
+    assert.equal(calls.filter((c) => c.host === 'api.resend.com').length, 0);
   });
 
   it('lets Cloudflare test secrets through the hostname check (they answer example.com)', async () => {
-    mockFetch({ siteverify: () => ok({ success: true, action: 'contact', hostname: 'example.com' }), formsubmit: passSend });
-    const res = await run(post(GOOD), { TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA' });
+    mockFetch({ siteverify: () => ok({ success: true, action: 'contact', hostname: 'example.com' }), resend: passSend });
+    const res = await run(post(GOOD), { ...ENV, TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA' });
     assert.deepEqual(await res.json(), { ok: true });
   });
 
   it('says unavailable (not "you failed") when Turnstile cannot be reached', async () => {
-    mockFetch({ siteverify: () => { throw new TypeError('network'); }, formsubmit: passSend });
+    mockFetch({ siteverify: () => { throw new TypeError('network'); }, resend: passSend });
     let res = await run(post(GOOD));
     assert.equal(res.status, 503);
     assert.deepEqual(await res.json(), { ok: false, error: 'unavailable' });
 
-    mockFetch({ siteverify: () => ok({ success: false, 'error-codes': ['internal-error'] }), formsubmit: passSend });
+    mockFetch({ siteverify: () => ok({ success: false, 'error-codes': ['internal-error'] }), resend: passSend });
     res = await run(post(GOOD));
     assert.deepEqual(await res.json(), { ok: false, error: 'unavailable' });
   });
 
-  it('says unavailable when FormSubmit refuses or is down', async () => {
-    mockFetch({ siteverify: passVerify, formsubmit: () => ok({ success: 'false', message: 'This form needs Activation.' }) });
+  it('says unavailable when Resend refuses or is down', async () => {
+    mockFetch({ siteverify: passVerify, resend: () => resendError(403, 'invalid_from_address') });
     let res = await run(post(GOOD));
+    assert.equal(res.status, 503);
     assert.deepEqual(await res.json(), { ok: false, error: 'unavailable' });
 
-    mockFetch({ siteverify: passVerify, formsubmit: () => new Response('<html>', { status: 500 }) });
+    mockFetch({ siteverify: passVerify, resend: () => new Response('<html>', { status: 502 }) });
     res = await run(post(GOOD));
     assert.equal(res.status, 503);
+    assert.deepEqual(await res.json(), { ok: false, error: 'unavailable' });
+  });
+
+  it('says unavailable, after the Turnstile check, when RESEND_API_KEY is missing', async () => {
+    mockFetch({ siteverify: passVerify, resend: passSend });
+    const res = await run(post(GOOD), { TURNSTILE_SECRET_KEY: SECRET });
+    assert.equal(res.status, 503);
+    assert.deepEqual(await res.json(), { ok: false, error: 'unavailable' });
+    assert.deepEqual(calls.map((c) => c.host), ['challenges.cloudflare.com']);
   });
 
   it('logs one distinct cause for each "unavailable", with no secret or visitor details', async () => {
@@ -233,25 +300,31 @@ describe('POST /api/contact', () => {
       [{ siteverify: () => new Response('<html>', { status: 200 }) }, 'turnstile_bad_json'],
       [{ siteverify: () => ok({ success: false, 'error-codes': ['invalid-input-secret'] }) }, 'turnstile_invalid-input-secret'],
       [{ siteverify: () => ok({ success: false, 'error-codes': ['internal-error'] }) }, 'turnstile_internal-error'],
-      [{ formsubmit: () => ok({ success: 'false', message: 'This form needs Activation. We sent you an email.' }) }, 'formsubmit_not_activated'],
-      [{ formsubmit: () => ok({ success: 'false', message: 'Make sure you open this page through a web server.' }) }, 'formsubmit_refused'],
-      [{ formsubmit: () => new Response('<html>', { status: 500 }) }, 'formsubmit_non_json'],
-      [{ formsubmit: () => { throw new TypeError('fetch failed'); } }, 'formsubmit_network'],
+      // Resend's message can echo the addresses; only its error name is logged.
+      [{ resend: () => resendError(422, 'validation_error', `Invalid reply_to: ${GOOD.email}`) }, 'resend_http_422'],
+      [{ resend: () => resendError(401, 'missing_api_key') }, 'resend_http_401'],
+      [{ resend: () => resendError(403, 'invalid_from_address') }, 'resend_http_403'],
+      [{ resend: () => resendError(429, 'rate_limit_exceeded') }, 'resend_http_429'],
+      [{ resend: () => resendError(500, 'internal_server_error') }, 'resend_http_500'],
+      [{ resend: () => new Response('<html>', { status: 503 }) }, 'resend_http_503'],
+      [{ resend: () => { throw new TypeError('fetch failed'); } }, 'resend_network'],
+      [{ resend: () => { throw new DOMException('t', 'TimeoutError'); } }, 'resend_timeout'],
+      [{ env: { TURNSTILE_SECRET_KEY: SECRET } }, 'resend_no_key'],
     ];
     const original = console.error;
     try {
-      for (const [routes, cause] of cases) {
+      for (const [{ env = ENV, ...routes }, cause] of cases) {
         const lines = [];
         console.error = (...args) => lines.push(args);
-        mockFetch({ siteverify: passVerify, formsubmit: passSend, ...routes });
+        mockFetch({ siteverify: passVerify, resend: passSend, ...routes });
         resetRateLimit();
-        const res = await run(post(GOOD));
+        const res = await run(post(GOOD), env);
         assert.equal(res.status, 503, cause);
         assert.equal(lines.length, 1, cause);
         assert.equal(lines[0][0], 'Contact: unavailable');
         assert.equal(lines[0][1].cause, cause);
         const logged = JSON.stringify(lines);
-        assert.ok(!logged.includes(SECRET), 'no secret in logs');
+        assert.ok(!logged.includes(SECRET) && !logged.includes(RESEND_KEY), 'no secret in logs');
         assert.ok(!logged.includes(GOOD.email) && !logged.includes(GOOD.message), 'no visitor details in logs');
       }
     } finally {
@@ -264,7 +337,7 @@ describe('POST /api/contact', () => {
     const lines = [];
     console.error = (...args) => lines.push(args);
     try {
-      mockFetch({ siteverify: passVerify, formsubmit: passSend });
+      mockFetch({ siteverify: passVerify, resend: passSend });
       const env = { get TURNSTILE_SECRET_KEY() { throw new Error('boom'); } };
       const res = await run(post(GOOD), env);
       assert.equal(res.status, 503);
@@ -276,14 +349,14 @@ describe('POST /api/contact', () => {
   });
 
   it('still delivers, without verification, before the secret is set', async () => {
-    mockFetch({ siteverify: passVerify, formsubmit: passSend });
-    const res = await run(post({ ...GOOD, 'cf-turnstile-response': '' }), {});
+    mockFetch({ siteverify: passVerify, resend: passSend });
+    const res = await run(post({ ...GOOD, 'cf-turnstile-response': '' }), { RESEND_API_KEY: RESEND_KEY });
     assert.deepEqual(await res.json(), { ok: true });
-    assert.deepEqual(calls.map((c) => c.host), ['formsubmit.co']);
+    assert.deepEqual(calls.map((c) => c.host), ['api.resend.com']);
   });
 
   it('rejects bad fields before calling anyone', async () => {
-    mockFetch({ siteverify: passVerify, formsubmit: passSend });
+    mockFetch({ siteverify: passVerify, resend: passSend });
     const res = await run(post({ ...GOOD, email: 'nope' }));
     assert.equal(res.status, 400);
     assert.deepEqual(await res.json(), { ok: false, error: 'invalid' });
@@ -291,7 +364,7 @@ describe('POST /api/contact', () => {
   });
 
   it('rejects other origins and oversized bodies', async () => {
-    mockFetch({ siteverify: passVerify, formsubmit: passSend });
+    mockFetch({ siteverify: passVerify, resend: passSend });
     let res = await run(post(GOOD, { headers: { Origin: 'https://evil.example' } }));
     assert.equal(res.status, 400);
     res = await run(post(GOOD, { headers: { 'Content-Length': '999999' } }));
@@ -300,7 +373,7 @@ describe('POST /api/contact', () => {
   });
 
   it('caps a streamed body with no Content-Length', async () => {
-    mockFetch({ siteverify: passVerify, formsubmit: passSend });
+    mockFetch({ siteverify: passVerify, resend: passSend });
     const chunk = new TextEncoder().encode('message=' + 'x'.repeat(10_000));
     let pulls = 0;
     const stream = new ReadableStream({
@@ -324,7 +397,7 @@ describe('POST /api/contact', () => {
   });
 
   it('accepts a plain urlencoded post', async () => {
-    mockFetch({ siteverify: passVerify, formsubmit: passSend });
+    mockFetch({ siteverify: passVerify, resend: passSend });
     const request = new Request('https://greendegree.org/api/contact', {
       method: 'POST',
       headers: { Origin: 'https://greendegree.org', Accept: 'application/json' },
@@ -334,7 +407,7 @@ describe('POST /api/contact', () => {
   });
 
   it('returns 429 after a burst from one address', async () => {
-    mockFetch({ siteverify: passVerify, formsubmit: passSend });
+    mockFetch({ siteverify: passVerify, resend: passSend });
     for (let i = 0; i < 5; i++) await run(post(GOOD));
     const res = await run(post(GOOD));
     assert.equal(res.status, 429);
@@ -342,7 +415,7 @@ describe('POST /api/contact', () => {
   });
 
   it('does not count junk posts toward the rate limit', async () => {
-    mockFetch({ siteverify: passVerify, formsubmit: passSend });
+    mockFetch({ siteverify: passVerify, resend: passSend });
     for (let i = 0; i < 20; i++) await run(post({ ...GOOD, email: 'nope' }));
     for (let i = 0; i < 20; i++) await run(post({ ...GOOD, website: 'x' }));
     const res = await run(post(GOOD));
@@ -350,7 +423,7 @@ describe('POST /api/contact', () => {
   });
 
   it('redirects plain form posts back to the page with the outcome', async () => {
-    mockFetch({ siteverify: passVerify, formsubmit: passSend });
+    mockFetch({ siteverify: passVerify, resend: passSend });
     let res = await run(post(GOOD, { json: false }));
     assert.equal(res.status, 303);
     assert.equal(res.headers.get('Location'), 'https://greendegree.org/contact?sent=1#ct-nojs-sent');

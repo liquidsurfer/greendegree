@@ -14,16 +14,19 @@
 }
 
 :root {
-  --color-bg:        #E8E1CB;
-  --color-bg-tint:   #D8D0B4;
-  --color-sand:      #C9C2A8;
-  --color-ink:       #1a1a17;
-  --color-ink-soft:  #4a4a44;
-  --color-ink-faint: #8a877e;
-  --color-sage:      #7a8465;
-  --color-sage-deep: #5f6b4c;
-  --color-denim:     #3d4c66;
-  --color-rule:      #C2BA9F;
+  --color-bg:        #E8ECD6;
+  --color-bg-rgb:    232 236 214; /* = --color-bg, for rgb(var(--color-bg-rgb) / a) */
+  --color-bg-tint:   #D9E0C6;
+  --color-sand:      #CBD3BA;
+  --color-ink:       #152218;
+  --color-ink-rgb:   21 34 24;    /* = --color-ink */
+  --color-ink-soft:  #464B43;
+  --color-ink-faint: #5D6258;
+  --color-sage:      #728061;
+  --color-sage-deep: #516140;
+  --color-denim:     #3D5B88;
+  --color-denim-rgb: 61 91 136;   /* = --color-denim */
+  --color-rule:      #C6CCB7;
   --color-lime:      #A5C961;
   --font-display: 'Fraunces', 'Times New Roman', Georgia, serif;
   --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
@@ -32,7 +35,7 @@
   --dur-fast: 160ms;
   --dur-base: 240ms;
   --dur-slow: 480ms;
-  --photo: #B6AC8E;
+  --photo: #B3BBA3;
   /* One content rail for nav, every section and the footer.
      --content-max is the column between the gutters (the old 1140px
      page box minus two 32px pads). --page-max still means that outer
@@ -123,10 +126,10 @@ img { display: block; }
   position: fixed;
   top: 0; left: 0; right: 0;
   z-index: 45;
-  background: rgba(232, 225, 203, 0.72);
+  background: rgb(var(--color-bg-rgb) / 0.72);
   backdrop-filter: saturate(180%) blur(18px);
   -webkit-backdrop-filter: saturate(180%) blur(18px);
-  border-bottom: 1px solid rgba(26, 26, 23, 0.08);
+  border-bottom: 1px solid rgb(var(--color-ink-rgb) / 0.08);
   transform: translateY(-100%);
   opacity: 0;
   visibility: hidden;
@@ -137,7 +140,7 @@ img { display: block; }
     visibility 0s linear 480ms;
 }
 @supports not (backdrop-filter: blur(1px)) {
-  .g-bar { background: rgba(232, 225, 203, 0.96); }
+  .g-bar { background: rgb(var(--color-bg-rgb) / 0.96); }
 }
 :root.nav-revealed .g-bar {
   transform: translateY(0);
@@ -242,7 +245,7 @@ img { display: block; }
   text-transform: lowercase;
   text-decoration: none;
   transform: translateY(12px);
-  box-shadow: 0 6px 24px -8px rgba(26, 26, 23, 0.18);
+  box-shadow: 0 6px 24px -8px rgb(var(--color-ink-rgb) / 0.18);
 }
 :root.nav-revealed .g-fab--donate { transform: translateY(0); }
 .g-fab--donate:hover,
@@ -255,13 +258,13 @@ img { display: block; }
   width: 52px;
   height: 52px;
   border-radius: 999px;
-  background: rgba(232, 225, 203, 0.62);
+  background: rgb(var(--color-bg-rgb) / 0.62);
   -webkit-backdrop-filter: saturate(180%) blur(18px);
   backdrop-filter: saturate(180%) blur(18px);
-  border: 1px solid rgba(26, 26, 23, 0.08);
+  border: 1px solid rgb(var(--color-ink-rgb) / 0.08);
   color: var(--color-ink);
   transform: translateY(-12px);
-  box-shadow: 0 8px 28px -10px rgba(26, 26, 23, 0.2);
+  box-shadow: 0 8px 28px -10px rgb(var(--color-ink-rgb) / 0.2);
 }
 :root.nav-revealed .g-fab--menu { transform: translateY(0); }
 @supports not (backdrop-filter: blur(1px)) {
@@ -296,7 +299,7 @@ img { display: block; }
     transform: translateY(0);
     background: var(--color-bg);
     color: var(--color-ink);
-    border-color: rgba(26, 26, 23, 0.22);
+    border-color: rgb(var(--color-ink-rgb) / 0.22);
   }
   /* The donate pill is on the photo from the first paint, sitting
      above the toolbar. The headline is lifted clear of it. */
@@ -331,7 +334,7 @@ img { display: block; }
   right: 0;
   bottom: 0;
   z-index: 60;
-  background: rgba(232, 225, 203, 0.92);
+  background: rgb(var(--color-bg-rgb) / 0.92);
   backdrop-filter: saturate(180%) blur(24px);
   -webkit-backdrop-filter: saturate(180%) blur(24px);
   display: flex;
@@ -366,7 +369,7 @@ img { display: block; }
   color: var(--color-ink);
   text-decoration: none;
   padding: 14px 0;
-  border-bottom: 1px solid rgba(26, 26, 23, 0.08);
+  border-bottom: 1px solid rgb(var(--color-ink-rgb) / 0.08);
   transition: color 160ms;
   line-height: 1;
 }
@@ -420,7 +423,7 @@ img { display: block; }
   font-weight: 500;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: rgba(232,225,203,0.9);
+  color: rgb(var(--color-bg-rgb) / 0.9);
   display: inline-flex;
   align-items: center;
   gap: 12px;

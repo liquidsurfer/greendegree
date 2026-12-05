@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { onRequestPost as charge } from '../functions/api/charge.js';
+import { CHECKOUT_EXPIRY_MS, onRequestPost as charge } from '../functions/api/charge.js';
 import { onRequestPost as confirm } from '../functions/api/confirm.js';
 import { onRequestPost as webhook } from '../functions/api/yoco-webhook.js';
 import {
@@ -182,6 +182,55 @@ describe('charge endpoint', () => {
     const res = await charge(request({ amountInCents: 15000 }, { key: ` ${LIVE_KEY}\n` }));
     assert.equal(res.status, 200);
     assert.equal(auth, `Bearer ${LIVE_KEY}`);
+  });
+
+  it('sets expiresAt 60 minutes ahead, whole-second UTC, inside Yoco\'s 30 minute to 70 day window', async () => {
+    assert.equal(CHECKOUT_EXPIRY_MS, 60 * 60 * 1000);
+    let sent;
+    globalThis.fetch = async (url, init) => {
+      sent = JSON.parse(init.body);
+      return jsonResponse({ id: 'ch_abc', redirectUrl: 'https://c.yoco.com/checkout/ch_abc', status: 'created', processingMode: 'live' });
+    };
+    const before = Date.now();
+    const res = await charge(request({ amountInCents: 15000 }));
+    const after = Date.now();
+    assert.equal(res.status, 200);
+
+    assert.equal(typeof sent.expiresAt, 'string');
+    assert.match(sent.expiresAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+    const expires = Date.parse(sent.expiresAt);
+    assert.equal(Number.isNaN(expires), false);
+    assert.equal(new Date(expires).toISOString().replace(/\.000Z$/, 'Z'), sent.expiresAt, 'round-trips');
+
+    // Computed at request time: 60 minutes from now, less at most the dropped milliseconds.
+    assert.ok(expires >= before + CHECKOUT_EXPIRY_MS - 1000);
+    assert.ok(expires <= after + CHECKOUT_EXPIRY_MS);
+
+    // Yoco's bounds, with room for clock skew: well clear of the 30 minute floor and the 70 day ceiling.
+    const MIN_MS = 30 * 60 * 1000;
+    const MAX_MS = 70 * 24 * 60 * 60 * 1000;
+    assert.ok(expires - after >= MIN_MS + 25 * 60 * 1000, 'at least 25 minutes of skew margin above the floor');
+    assert.ok(expires - before <= MAX_MS);
+  });
+
+  it('computes expiresAt per request, not once at load', async () => {
+    const bodies = [];
+    globalThis.fetch = async (url, init) => {
+      bodies.push(JSON.parse(init.body));
+      return jsonResponse({ id: 'ch_abc', redirectUrl: 'https://c.yoco.com/checkout/ch_abc', status: 'created', processingMode: 'live' });
+    };
+    const realNow = Date.now;
+    try {
+      const t0 = Date.UTC(2026, 11, 4, 9, 0, 0, 500);
+      Date.now = () => t0;
+      await charge(request({ amountInCents: 15000 }));
+      Date.now = () => t0 + 2 * 60 * 60 * 1000;
+      await charge(request({ amountInCents: 15000 }));
+    } finally {
+      Date.now = realNow;
+    }
+    assert.equal(bodies[0].expiresAt, '2026-12-04T10:00:00Z');
+    assert.equal(bodies[1].expiresAt, '2026-12-04T12:00:00Z');
   });
 });
 

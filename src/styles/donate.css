@@ -75,7 +75,7 @@
   border-radius: 50%;
   border: 0;
   background: var(--color-bg);
-  box-shadow: 0 2px 10px rgba(26, 26, 23, 0.12);
+  box-shadow: 0 2px 10px rgb(var(--color-ink-rgb) / 0.12);
   display: grid;
   place-items: center;
   font-family: var(--font-ui);
@@ -344,7 +344,7 @@
   border-radius: 50%;
   background: var(--color-ink);
   border: 3px solid var(--color-bg);
-  box-shadow: 0 1px 4px rgba(26, 26, 23, 0.3);
+  box-shadow: 0 1px 4px rgb(var(--color-ink-rgb) / 0.3);
 }
 .dn-rng::-moz-range-track { height: 3px; background: var(--color-rule); }
 .dn-rng::-moz-range-progress { height: 3px; background: var(--color-lime); }
@@ -420,7 +420,7 @@
   color: var(--color-ink);
   background: transparent;
   border: 0;
-  border-bottom: 1px solid var(--color-rule);
+  border-bottom: 1px solid var(--color-ink-faint); /* 3:1 for WCAG 1.4.11; --color-rule is decorative only */
   border-radius: 0;
   outline: none;
   transition: border-color var(--dur-fast);
