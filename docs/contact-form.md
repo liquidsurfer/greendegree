@@ -14,7 +14,8 @@ The function drops spam before anything reaches the inbox:
 6. **Delivery.** A plain-text email through the Resend API:
    - From `greendegree website <contact@mail.greendegree.org>` (`CONTACT_FROM`)
    - To `hello@greendegree.org` (`CONTACT_TO`), no copies (`CONTACT_CC`)
-   - Reply-to the visitor, so replying in the inbox answers them
+   - Reply-to the visitor **and** `hello@greendegree.org`, so a plain Reply in the inbox answers the visitor and copies the group (Anne and Cheryl both see it). If the visitor wrote from hello@ itself, it is listed once.
+   - The email's "Reply to <name>" button opens a reply to the visitor with hello@ in cc (fixed, from `CONTACT_TO`; nothing the visitor types can add or change a recipient), the subject `Re: …` and their message quoted.
    - Subject `[greendegree.org] ` plus the visitor's subject
 
    Each send carries a random `Idempotency-Key`. After a network error or a Resend 5xx it is retried once with the same key, so at most one email goes out. A timeout (8 s) is not retried.
@@ -48,7 +49,7 @@ Until `TURNSTILE_SECRET_KEY` is set, the function skips step 5 and logs `TURNSTI
 
 **Check it.** Open `/contact`, send a test message, and confirm it arrives at hello@.
 
-**Changing the destination.** Edit `CONTACT_TO` (and `CONTACT_CC` to copy someone in) in `lib/contact-recipients.js`. The site-wide email links in `src/config/brand.ts` (terms, privacy contact lines, footer) are separate and not changed by this.
+**Changing the destination.** Edit `CONTACT_TO` (and `CONTACT_CC` to copy someone in) in `lib/contact-recipients.js`. Replies cc `CONTACT_TO` too, so it should stay a shared inbox. The site-wide email links in `src/config/brand.ts` (terms, privacy contact lines, footer) are separate and not changed by this.
 
 ## "Something went wrong on our side"
 
