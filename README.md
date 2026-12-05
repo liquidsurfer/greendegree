@@ -48,13 +48,14 @@ greendegree/
 │   ├── api/
 │   │   ├── charge.js          # Create a Yoco checkout and record the attempt
 │   │   ├── confirm.js         # Donor returned; verify the checkout and update the row
+│   │   ├── reference.js       # Short donation reference (GD-7K4M) for the pay step, all payment methods
 │   │   ├── yoco-webhook.js    # Signed Yoco webhook; authoritative payment outcome
 │   │   ├── donor.js           # Optional donor name and contact for an attempt
 │   │   ├── device.js          # Coarse device note for an attempt
 │   │   └── contact.js         # Contact form: spam checks, Turnstile, then Resend
 │   └── admin/payments/        # Admin page, CSV export, recheck (behind Cloudflare Access)
-├── lib/                       # Shared server code (Yoco, ledger, admin, contact, retention)
-├── migrations/                # D1 SQL for payment_attempts, 0001–0005
+├── lib/                       # Shared server code (Yoco, ledger, references, admin, contact, retention)
+├── migrations/                # D1 SQL (payment_attempts, donation_references), 0001–0006
 ├── tests/                     # node --test suites (no network calls)
 ├── docs/                      # Operations docs (see Docs below)
 ├── public/                    # Static assets (fonts, favicon, OG image, robots.txt)

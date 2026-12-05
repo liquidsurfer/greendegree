@@ -1,0 +1,6 @@
+<!-- green°'s own bank-transfer (EFT) tile: a generic bank glyph, no bank's brand. Free to use. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="50" height="28" viewBox="0 0 50 28" role="img"><title>Bank transfer (EFT)</title>
+<rect x=".5" y=".5" width="49" height="27" rx="4" fill="#fff" stroke="#1a1a17"/>
+<g fill="none" stroke="#1a1a17" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M7 11.5 14 7.5l7 4z"/><path d="M9 13v5.5M12.3 13v5.5M15.7 13v5.5M19 13v5.5"/><path d="M7.5 20.5h13"/></g>
+<text x="35.5" y="17.8" text-anchor="middle" font-family="Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="700" letter-spacing=".6" fill="#1a1a17">EFT</text>
+</svg>

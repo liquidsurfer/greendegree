@@ -1,6 +1,7 @@
 import { loadSummary, renderMessagePage, renderSummaryPage } from '../../../lib/payment-admin.js';
 import { maybeEraseExpiredDonorDetails } from '../../../lib/donor-retention.js';
 import { loadRecheckState, runRecheck } from '../../../lib/payment-recheck.js';
+import { loadReferences } from '../../../lib/donation-reference.js';
 
 const HTML = { 'Content-Type': 'text/html; charset=utf-8' };
 
@@ -25,7 +26,14 @@ export async function onRequestGet(context) {
     return new Response(renderMessagePage('Payments database is not connected.', email), { status: 503, headers: HTML });
   }
   const recheck = await loadRecheckState(context.env);
-  return new Response(renderSummaryPage({ summary, email, recheck }), { status: 200, headers: HTML });
+  // References are extra: if they can't be read, the page still shows the ledger.
+  let references = null;
+  try {
+    references = await loadReferences(context.env);
+  } catch (err) {
+    console.error('payments_admin_references_failed', String(err?.message || 'read failed').slice(0, 200));
+  }
+  return new Response(renderSummaryPage({ summary, email, recheck, references }), { status: 200, headers: HTML });
 }
 
 /** Pages only routes HEAD to an onRequestHead export; same headers, no body. */

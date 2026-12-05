@@ -1,0 +1,5 @@
+<!-- NOT the SnapScan logo. A neutral text tile until SnapScan supplies merchant artwork (see LICENCES.md). Text uses the system font. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="66" height="28" viewBox="0 0 66 28" role="img"><title>SnapScan</title>
+<rect x=".5" y=".5" width="65" height="27" rx="4" fill="#fff" stroke="#1a1a17"/>
+<text x="33" y="18" text-anchor="middle" font-family="Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing=".1" fill="#1a1a17">SnapScan</text>
+</svg>

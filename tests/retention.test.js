@@ -158,9 +158,10 @@ describe('donor retention: once a day', () => {
     const db = sqliteDb([attempt({ attempted_at: daysAgo(1000) })]);
     assert.equal((await quiet(() => maybeEraseExpiredDonorDetails({ DB: db }, NOW))).erased, 1);
     assert.deepEqual(await maybeEraseExpiredDonorDetails({ DB: db }, NOW + 60_000), { ok: true, skipped: true });
-    assert.equal(db.writes, 1);
-    assert.deepEqual(await maybeEraseExpiredDonorDetails({ DB: db }, NOW + DAY_MS), { ok: true, erased: 0 });
+    // Two statements per run: payment_attempts, then donation_references (migration 0006).
     assert.equal(db.writes, 2);
+    assert.deepEqual(await maybeEraseExpiredDonorDetails({ DB: db }, NOW + DAY_MS), { ok: true, erased: 0 });
+    assert.equal(db.writes, 4);
   });
 
   it('retries on the next request after a failure', async () => {
@@ -168,7 +169,8 @@ describe('donor retention: once a day', () => {
     const flaky = { prepare: () => ({ bind: () => ({ run: async () => { calls += 1; if (calls === 1) throw new Error('busy'); return { meta: { changes: 0 } }; } }) }) };
     assert.equal((await quiet(() => maybeEraseExpiredDonorDetails({ DB: flaky }, NOW))).ok, false);
     assert.deepEqual(await maybeEraseExpiredDonorDetails({ DB: flaky }, NOW), { ok: true, erased: 0 });
-    assert.equal(calls, 2);
+    // 1 failed + 2 (payment_attempts and donation_references) on the retry.
+    assert.equal(calls, 3);
   });
 });
 
