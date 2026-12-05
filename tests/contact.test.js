@@ -12,6 +12,7 @@ import {
   resetRateLimit,
   validateContact,
 } from '../lib/contact.js';
+import { escapeHtml, formatSentAt, messageToHtml, replyHref } from '../lib/contact-email.js';
 
 const SECRET = '0x4AAAAAAATESTSECRET';
 const RESEND_KEY = 're_test_not_a_real_key';
@@ -113,7 +114,7 @@ describe('field checks', () => {
     assert.equal(looksAutomated(GOOD), null);
   });
 
-  it('builds a header-safe, text-only email even from raw input', () => {
+  it('builds a header-safe email even from raw input', () => {
     const email = buildResendEmail({
       name: 'Eve\r\nBcc: victim@example.com',
       email: 'eve@example.com\r\nBcc: victim@example.com',
@@ -124,7 +125,6 @@ describe('field checks', () => {
     assert.equal(email.subject, '[greendegree.org] hi Bcc: victim@example.com X-Evil: 1');
     assert.ok(!/\s/.test(email.reply_to));
     assert.ok(email.text.includes('Name: Eve Bcc: victim@example.com\n'));
-    assert.equal(email.html, undefined);
     assert.equal(email.bcc, undefined);
     assert.deepEqual(email.to, [CONTACT_TO]);
   });
@@ -172,7 +172,8 @@ describe('POST /api/contact', () => {
     assert.ok(sent.body.text.includes('Name: Thandi\n'));
     assert.ok(sent.body.text.includes('Email: thandi@example.com\n'));
     assert.ok(sent.body.text.includes(GOOD.message));
-    assert.equal(sent.body.html, undefined);
+    assert.match(sent.body.html, /^<!DOCTYPE html>/);
+    assert.ok(sent.body.html.includes('Hello there.<br>\nSecond line.'));
     assert.ok(!JSON.stringify(sent.body).includes('token-abc'), 'no Turnstile token forwarded');
   });
 
@@ -430,5 +431,85 @@ describe('POST /api/contact', () => {
 
     res = await run(post({ ...GOOD, 'cf-turnstile-response': '' }, { json: false }));
     assert.equal(res.headers.get('Location'), 'https://greendegree.org/contact?error=verify#ct-nojs-error');
+  });
+});
+
+describe('contact email HTML', () => {
+  const SENT = new Date('2026-12-05T12:32:00Z');
+  const HOSTILE = {
+    name: `<script>alert(1)</script> "Eve" O'Neil\r\nBcc: x@y.z`,
+    email: `eve"onmouseover="alert(1)@example.com`,
+    subject: `<img src=x onerror=alert(1)> 'quoted' & "double"`,
+    message: `<script>alert("x")</script>\r\n<a href="javascript:alert(1)">click</a>\nline & 'three'\u2028four`,
+  };
+
+  it('sends both an html and a text part', () => {
+    const email = buildResendEmail(
+      { name: 'Thandi', email: 'thandi@example.com', subject: 'press', message: 'Hi.\nBye.' },
+      { sentAt: SENT },
+    );
+    assert.equal(typeof email.text, 'string');
+    assert.equal(typeof email.html, 'string');
+    assert.match(email.html, /^<!DOCTYPE html>/);
+    assert.ok(email.text.includes('Hi.\nBye.'));
+    assert.ok(email.text.includes('Sent 5 December 2026, 14:32 SAST via the contact form on greendegree.org.'));
+    assert.ok(email.html.includes('Hi.<br>\nBye.'));
+    assert.ok(email.html.includes('>Reply to Thandi</a>'));
+    assert.ok(email.html.includes('href="mailto:thandi@example.com?subject=Re%3A%20press"'));
+    assert.ok(email.html.includes('Sent 5 December 2026, 14:32 SAST'));
+  });
+
+  it('keeps no external resources or tracking in the html', () => {
+    const { html } = buildResendEmail(
+      { name: 'Thandi', email: 'thandi@example.com', subject: 'press', message: 'Hi.' },
+      { sentAt: SENT },
+    );
+    assert.ok(!/<(img|script|link|style|iframe)\b|\ssrc=|https?:\/\//i.test(html), 'no remote assets');
+  });
+
+  it('escapes every visitor value, however hostile', () => {
+    const { html } = buildResendEmail(HOSTILE, { sentAt: SENT });
+    // No visitor-made tags or attributes survive.
+    assert.ok(!html.includes('<script'));
+    assert.ok(!html.includes('<img'));
+    assert.ok(!html.includes('<a href="javascript'));
+    // No tag carries an event handler (escaped text may mention one; tags may not).
+    assert.ok(!/<[a-z][^>]*\son\w+=/i.test(html));
+    // The text is still there, escaped.
+    assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt; &quot;Eve&quot; O&#39;Neil Bcc: x@y.z'));
+    assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt; &#39;quoted&#39; &amp; &quot;double&quot;'));
+    assert.ok(html.includes('&lt;a href=&quot;javascript:alert(1)&quot;&gt;click&lt;/a&gt;'));
+    // Line breaks (CRLF, LF, U+2028) become <br>, nothing else.
+    assert.ok(html.includes('&lt;/script&gt;<br>\n&lt;a href'));
+    assert.ok(html.includes('line &amp; &#39;three&#39;<br>\nfour'));
+    // Every href is a mailto with no raw quote, space or angle bracket inside.
+    const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+    assert.equal(hrefs.length, 2);
+    for (const href of hrefs) {
+      assert.ok(href.startsWith('mailto:'), href);
+      assert.ok(!/[\s<>"]/.test(href), href);
+    }
+  });
+
+  it('builds a mailto that cannot add recipients or headers', () => {
+    const href = replyHref('a@b.co?cc=boss@x.com&bcc=c@d.e', 'hi\r\nbody=evil');
+    assert.equal(href, 'mailto:a@b.co%3Fcc%3Dboss@x.com%26bcc%3Dc@d.e?subject=Re%3A%20hi%0D%0Abody%3Devil');
+    assert.equal(replyHref(`x'@y.co`, ''), 'mailto:x&#39;@y.co');
+  });
+
+  it('escapes the five HTML specials and keeps line breaks', () => {
+    assert.equal(escapeHtml(`<>&"'`), '&lt;&gt;&amp;&quot;&#39;');
+    assert.equal(escapeHtml(undefined), '');
+    assert.equal(messageToHtml('a\r\nb\rc\n<d>'), 'a<br>\nb<br>\nc<br>\n&lt;d&gt;');
+  });
+
+  it('strips invisible bidi characters from the displayed name', () => {
+    const { html } = buildResendEmail({ ...HOSTILE, name: 'Ann\u202Eevil\u200B' }, { sentAt: SENT });
+    assert.ok(html.includes('>Reply to Annevil</a>'));
+    assert.ok(!/[\u202E\u200B]/.test(html));
+  });
+
+  it('shows the time in South African time', () => {
+    assert.equal(formatSentAt(SENT), '5 December 2026, 14:32 SAST');
   });
 });
