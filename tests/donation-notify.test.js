@@ -106,6 +106,7 @@ describe('donation email from the webhook', () => {
     assert.equal(sent.includes('Mokoena'), false);
     assert.ok(db.row().notified_at);
     assert.equal(db.row().status, 'succeeded');
+    assert.match(call.body.text, new RegExp(`^When: ${formatWhen(new Date(db.row().updated_at))}$`, 'm'));
 
     // Yoco redelivers the same event, then sends a second succeeded event.
     for (const id of ['evt_1', 'evt_2']) {
@@ -116,6 +117,20 @@ describe('donation email from the webhook', () => {
     assert.equal(resend.calls.length, 1, 'never a second email');
   });
 
+  it('"When" is the payment time from the ledger, not the send time', async () => {
+    const db = sqliteDb([attempt({ status: 'succeeded', updated_at: '2026-12-05T08:15:00.000Z' })]);
+    const resend = mockResend();
+    const { notifyDonation } = await import('../lib/donation-notify.js');
+    const out = await quiet(() => notifyDonation(
+      { DB: db, RESEND_API_KEY: RESEND_KEY },
+      succeeded('evt_1'),
+      new Date('2026-12-05T20:00:00Z'),
+    ));
+    assert.equal(out.sent, true);
+    assert.match(resend.calls[0].body.text, /^When: Sat 5 Dec 2026, 10:15$/m);
+    assert.equal(db.row().updated_at, '2026-12-05T08:15:00.000Z', 'the claim leaves updated_at alone');
+  });
+
   it('two deliveries at once still send one email', async () => {
     const db = sqliteDb([attempt()]);
     const resend = mockResend();
@@ -124,7 +139,7 @@ describe('donation email from the webhook', () => {
     assert.equal(resend.calls.length, 1);
   });
 
-  it('a Resend failure never fails the webhook, and a later delivery can retry', async () => {
+  it('a Resend failure never fails the webhook; the email is lost and only logged', async () => {
     const db = sqliteDb([attempt()]);
     const resend = mockResend({ status: 500 });
 
@@ -138,6 +153,8 @@ describe('donation email from the webhook', () => {
     assert.equal(resend.calls.length, 2, 'one retry on a 5xx');
     assert.equal(db.row().notified_at, null, 'claim released');
 
+    // Yoco does not redeliver after a 200. Only a stray duplicate would get
+    // here, and it is not blocked (same Idempotency-Key, so Resend sends one).
     resend.status = 200;
     const later = await deliver(db, succeeded('evt_1'));
     await Promise.all(later.waits);
