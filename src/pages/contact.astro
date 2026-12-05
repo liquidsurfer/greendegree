@@ -77,7 +77,7 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '').trim(
       </div>
     </form>
 
-    <div class="ct-success" id="ct-success" aria-live="polite" tabindex="-1" hidden>
+    <div class="ct-success" id="ct-success" role="status" aria-live="polite" tabindex="-1" hidden>
       <p class="ct-success__title">thank you.</p>
       <p class="ct-success__sub">Anne and Cheryl will be in touch soon.</p>
       <a href="/contact" class="ct-success__reset">send another →</a>
@@ -119,10 +119,22 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '').trim(
     invalid: 'Something in the form didn’t look right. Check your email address and try again, or email it to us.'
   };
 
+  // Bring a just-shown message into view, then focus it for screen readers.
+  // Hiding the form shortens the page, and focus() alone scrolls only as far
+  // as it must (or not at all on iOS), which left the confirmation above the
+  // fold on phones. scroll-margin in the CSS keeps it clear of the fixed nav.
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  function reveal(el, block) {
+    var behavior = reduceMotion && reduceMotion.matches ? 'auto' : 'smooth';
+    try { el.scrollIntoView({ block: block, behavior: behavior }); }
+    catch (e) { el.scrollIntoView(block === 'start'); }
+    try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+  }
+
   function showSuccess() {
     form.hidden = true;
     success.hidden = false;
-    success.focus();
+    reveal(success, 'start');
   }
 
   // mailto: carrying what they typed, so nothing is lost if sending fails.
@@ -140,7 +152,8 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '').trim(
     errorSub.textContent = MESSAGES[code] || errorSub.getAttribute('data-default');
     errorMail.setAttribute('href', mailHref());
     errorBox.hidden = false;
-    errorBox.focus();
+    // The form stays, so only scroll as far as needed to show the whole box.
+    reveal(errorBox, 'nearest');
   }
 
   function resetWidget() {
@@ -317,6 +330,9 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '').trim(
 .ct-error[hidden],
 .ct-success[hidden] { display: none; }
 .ct-success:focus { outline: none; }
+/* Land revealed messages clear of the fixed nav (and the phone's bottom bar). */
+.ct-success,
+.ct-error { scroll-margin-block: 96px 32px; }
 
 /* ---- No-JS note and outcome ---- */
 .ct-nojs { display: flex; flex-direction: column; gap: 12px; margin-bottom: 40px; }
