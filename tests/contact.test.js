@@ -12,7 +12,7 @@ import {
   resetRateLimit,
   validateContact,
 } from '../lib/contact.js';
-import { escapeHtml, formatSentAt, messageToHtml, replyHref } from '../lib/contact-email.js';
+import { MAX_MAILTO_LENGTH, escapeHtml, formatSentAt, messageToHtml, replyHref } from '../lib/contact-email.js';
 
 const SECRET = '0x4AAAAAAATESTSECRET';
 const RESEND_KEY = 're_test_not_a_real_key';
@@ -455,7 +455,13 @@ describe('contact email HTML', () => {
     assert.ok(email.text.includes('Sent 5 December 2026, 14:32 SAST via the contact form on greendegree.org.'));
     assert.ok(email.html.includes('Hi.<br>\nBye.'));
     assert.ok(email.html.includes('>Reply to Thandi</a>'));
-    assert.ok(email.html.includes('href="mailto:thandi@example.com?subject=Re%3A%20press"'));
+    assert.ok(
+      email.html.includes(
+        'href="mailto:thandi@example.com?subject=Re%3A%20press&amp;body=' +
+          '%0D%0A%0D%0AOn%205%20December%202026%2C%2014%3A32%20SAST%2C%20Thandi%20%3Cthandi%40example.com%3E%20wrote%3A' +
+          '%0D%0A%3E%20Hi.%0D%0A%3E%20Bye."',
+      ),
+    );
     assert.ok(email.html.includes('Sent 5 December 2026, 14:32 SAST'));
   });
 
@@ -495,6 +501,80 @@ describe('contact email HTML', () => {
     const href = replyHref('a@b.co?cc=boss@x.com&bcc=c@d.e', 'hi\r\nbody=evil');
     assert.equal(href, 'mailto:a@b.co%3Fcc%3Dboss@x.com%26bcc%3Dc@d.e?subject=Re%3A%20hi%0D%0Abody%3Devil');
     assert.equal(replyHref(`x'@y.co`, ''), 'mailto:x&#39;@y.co');
+  });
+
+  /** Decode an href back to { to, params } the way a mail app would. */
+  function parseMailto(href) {
+    const raw = href.replace(/&amp;/g, '&').replace(/&#39;/g, "'");
+    assert.ok(!/&(?!amp;|#39;)/.test(href.replace(/&amp;|&#39;/g, '')), 'href is HTML-escaped');
+    const url = new URL(raw);
+    assert.equal(url.protocol, 'mailto:');
+    return { to: decodeURIComponent(url.pathname), params: [...url.searchParams] };
+  }
+
+  it('prefills the reply with the original message quoted', () => {
+    const href = replyHref('thandi@example.com', 'press', {
+      name: 'Thandi Mokoena',
+      message: 'Hi Anne,\r\n\r\nCan we order 40 bags?\nThanks',
+      sentAt: SENT,
+    });
+    const { to, params } = parseMailto(href);
+    assert.equal(to, 'thandi@example.com');
+    assert.deepEqual(params.map(([k]) => k), ['subject', 'body']);
+    assert.equal(params[0][1], 'Re: press');
+    assert.equal(
+      params[1][1],
+      '\r\n\r\nOn 5 December 2026, 14:32 SAST, Thandi Mokoena <thandi@example.com> wrote:\r\n' +
+        '> Hi Anne,\r\n> \r\n> Can we order 40 bags?\r\n> Thanks',
+    );
+    // Line breaks are CRLF, fully percent-encoded.
+    assert.ok(href.includes('%0D%0A%3E%20Thanks'));
+    assert.ok(!/%0A/.test(href.replace(/%0D%0A/g, '')), 'no bare LF');
+  });
+
+  it('shortens a long quote to keep the link short', () => {
+    const long = Array.from({ length: 400 }, (_, i) => `Line ${i} of a very long message, fête.`).join('\n');
+    const href = replyHref('thandi@example.com', 'press', { name: 'Thandi', message: long, sentAt: SENT });
+    const raw = href.replace(/&amp;/g, '&');
+    assert.ok(raw.length <= MAX_MAILTO_LENGTH, `length ${raw.length}`);
+    assert.ok(raw.length > MAX_MAILTO_LENGTH - 60, 'uses most of the room');
+    const body = parseMailto(href).params.find(([k]) => k === 'body')[1];
+    assert.ok(body.includes('wrote:\r\n> Line 0 of a very long message, fête.\r\n> Line 1'));
+    assert.ok(body.endsWith(' […]'));
+    assert.ok(!body.includes('Line 399'));
+    // A short message is not cut.
+    const short = replyHref('a@b.co', 'x', { name: 'A', message: 'Hi.', sentAt: SENT });
+    assert.ok(!decodeURIComponent(short.replace(/&amp;/g, '&')).includes('[…]'));
+  });
+
+  it('keeps hostile input inert inside the quoted reply', () => {
+    const href = replyHref('eve@example.com', 'hi&cc=boss@x.com', {
+      name: 'Eve</a><a href="javascript:alert(1)">\r\nBcc: v@x.com',
+      message: 'a&cc=boss@x.com&bcc=c@d.e?to=x@y.z&subject=evil\r\nBcc: v@x.com\n</a><script>x</script>\njavascript:alert(1)\uD800',
+      sentAt: SENT,
+    });
+    assert.ok(href.startsWith('mailto:eve@example.com?subject='));
+    assert.ok(!/[\s<>"]/.test(href), 'no raw specials in the href');
+    assert.ok(!/javascript:/i.test(href), 'javascript: is encoded');
+    const { to, params } = parseMailto(href);
+    assert.equal(to, 'eve@example.com');
+    // Exactly one subject and one body: no cc, bcc, to or second subject.
+    assert.deepEqual(params.map(([k]) => k), ['subject', 'body']);
+    assert.equal(params[0][1], 'Re: hi&cc=boss@x.com');
+    const body = params[1][1];
+    assert.ok(body.includes('Eve</a><a href="javascript:alert(1)"> Bcc: v@x.com <eve@example.com> wrote:'));
+    assert.ok(body.includes('> a&cc=boss@x.com&bcc=c@d.e?to=x@y.z&subject=evil\r\n> Bcc: v@x.com\r\n> </a>'));
+    assert.ok(body.endsWith('> javascript:alert(1)\uFFFD'));
+  });
+
+  it('never puts anything but the visitor in the reply link', () => {
+    const { html } = buildResendEmail(HOSTILE, { sentAt: SENT });
+    const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+    for (const href of hrefs) {
+      const { params } = parseMailto(href);
+      assert.deepEqual(params.map(([k]) => k), ['subject', 'body']);
+      assert.ok(!/(^|&(amp;)?)(cc|bcc|to)=/i.test(href.split('?')[1]), href);
+    }
   });
 
   it('escapes the five HTML specials and keeps line breaks', () => {
